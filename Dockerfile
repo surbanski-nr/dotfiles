@@ -36,6 +36,18 @@ RUN apt-get update \
         zip \
     && rm -rf /var/lib/apt/lists/*
 
+# Official Fish 4 packages for Debian, with trust restricted to this repository.
+RUN install -d -m 0755 /etc/apt/keyrings \
+    && curl --fail --show-error --location --retry 3 \
+        https://download.opensuse.org/repositories/shells:/fish:/release:/4/Debian_13/Release.key \
+        --output /etc/apt/keyrings/fish.asc \
+    && printf '%s\n' \
+        'deb [signed-by=/etc/apt/keyrings/fish.asc] https://download.opensuse.org/repositories/shells:/fish:/release:/4/Debian_13/ /' \
+        > /etc/apt/sources.list.d/fish.list \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends fish \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN curl \
         --fail \
         --show-error \
@@ -111,6 +123,7 @@ RUN chgrp dotfiles /opt/mise/installs/* \
 RUN git config --system --add safe.directory '/opt/nvim2/site/pack/core/opt/*'
 
 ENV HOME=/home/devcontainer \
+    SHELL=/usr/bin/fish \
     XDG_CONFIG_HOME=/home/devcontainer/.config \
     XDG_DATA_HOME=/home/devcontainer/.local/share \
     XDG_CACHE_HOME=/home/devcontainer/.cache \
@@ -134,6 +147,7 @@ RUN mkdir -p \
         "$XDG_STATE_HOME" \
     && ./bstow -t "$HOME" stow \
         bash \
+        fish \
         git \
         tmux \
         vim \

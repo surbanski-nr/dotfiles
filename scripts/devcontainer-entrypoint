@@ -4,9 +4,15 @@ set -euo pipefail
 
 runtime_uid=${DOTFILES_UID:-1000}
 runtime_gid=${DOTFILES_GID:-1000}
+export SHELL=${SHELL:-/usr/bin/fish}
 
 if [[ ! $runtime_uid =~ ^[0-9]+$ || ! $runtime_gid =~ ^[0-9]+$ ]]; then
   printf 'devcontainer: DOTFILES_UID and DOTFILES_GID must be numeric\n' >&2
+  exit 1
+fi
+
+if [[ $SHELL != /* || ! -f $SHELL || ! -x $SHELL ]]; then
+  printf 'devcontainer: SHELL must be an absolute executable path\n' >&2
   exit 1
 fi
 
@@ -24,7 +30,7 @@ if ! getent passwd devcontainer >/dev/null; then
     --no-log-init \
     --key UID_MIN=0 \
     --home-dir /home/devcontainer \
-    --shell /bin/bash \
+    --shell "$SHELL" \
     devcontainer
 fi
 

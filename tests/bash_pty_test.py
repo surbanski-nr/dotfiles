@@ -21,33 +21,42 @@ repo = Path(__file__).resolve().parents[1]
 
 
 class Shell:
-    def __init__(self, home, name):
-        self.prompt = f'__BASH_PTY_{name}__ '.encode()
+    def __init__(self, home, name, *, executable='/bin/bash', arguments=None,
+                 environment=None, prompt=None, terminal_queries=False,
+                 completion_marker=False):
+        self.prompt = prompt or f'__BASH_PTY_{name}__ '.encode()
         self.log = home / f'prompt-{name}.log'
         self.buffer = bytearray()
         self.transcript = bytearray()
-        environment = {
-            'HOME': str(home),
-            'PATH': '/usr/bin:/bin',
-            'TERM': 'xterm-256color',
-            'LANG': 'C.UTF-8',
-            'TEST_COMMAND_MODE': 'terminal',
-            'TEST_SHELL_NAME': name,
-            'TEST_PROMPT_LOG': str(self.log),
-            'TEST_EXIT_LOG': str(home / f'exit-{name}.log'),
-            'TEST_FZF_SELECTION': 'printf "fzf-selection-works\\n"',
-        }
+        self.terminal_queries = terminal_queries
+        self.query_buffer = bytearray()
+        self.completion_marker = completion_marker
+        self.command_number = 0
+        if environment is None:
+            environment = {
+                'HOME': str(home),
+                'PATH': '/usr/bin:/bin',
+                'TERM': 'xterm-256color',
+                'LANG': 'C.UTF-8',
+                'TEST_COMMAND_MODE': 'terminal',
+                'TEST_SHELL_NAME': name,
+                'TEST_PROMPT_LOG': str(self.log),
+                'TEST_EXIT_LOG': str(home / f'exit-{name}.log'),
+                'TEST_FZF_SELECTION': 'printf "fzf-selection-works\\n"',
+            }
+        if arguments is None:
+            arguments = ['bash', '--noprofile', '--rcfile', str(home / '.bashrc'), '-i']
         self.pid, self.terminal = pty.fork()
         if self.pid == 0:
             try:
                 os.chdir(home)
                 os.execve(
-                    '/bin/bash',
-                    ['bash', '--noprofile', '--rcfile', str(home / '.bashrc'), '-i'],
+                    executable,
+                    arguments,
                     environment,
                 )
             except BaseException as error:
-                os.write(2, f'cannot start Bash: {error}\n'.encode())
+                os.write(2, f'cannot start {executable}: {error}\n'.encode())
                 os._exit(127)
         try:
             fcntl.ioctl(
@@ -81,12 +90,36 @@ class Shell:
                 return False
             self.buffer.extend(data)
             self.transcript.extend(data)
+            if self.terminal_queries:
+                self.answer_terminal_queries(data)
             # Readline redraws include CSI controls and carriage returns. Keep
             # the raw transcript for diagnostics, but match complete output lines.
             self.buffer[:] = re.sub(rb'\x1b\[[0-?]*[ -/]*[@-~]', b'', self.buffer)
+            self.buffer[:] = re.sub(rb'\x1b[\]P].*?(?:\x07|\x1b\\)', b'', self.buffer)
             self.buffer[:] = self.buffer.replace(b'\r\n', b'\n').replace(b'\r', b'')
             return bool(data)
         return True
+
+    def answer_terminal_queries(self, data):
+        # A PTY has no terminal emulator. Answer capability and cursor queries
+        # so Fish and fzf exercise their normal interactive startup and layout.
+        self.query_buffer.extend(data)
+        for query, response in (
+            (b'\x1b[0c', b'\x1b[?1;2c'),
+            (b'\x1b[6n', b'\x1b[1;1R'),
+            (b'\x1b[?u', b'\x1b[?0u'),
+            (b'\x1b[>0q', b'\x1bP>|dotfiles-pty\x1b\\'),
+            (b'\x1b]11;?\x1b\\', b'\x1b]11;rgb:0000/0000/0000\x1b\\'),
+        ):
+            while query in self.query_buffer:
+                self.send(response)
+                self.query_buffer[:] = self.query_buffer.replace(query, b'', 1)
+        for query in re.findall(rb'\x1bP\+q([0-9a-f;]+)\x1b\\', self.query_buffer):
+            self.send(b'\x1bP0+r' + query + b'\x1b\\')
+            self.query_buffer[:] = self.query_buffer.replace(
+                b'\x1bP+q' + query + b'\x1b\\', b'', 1,
+            )
+        self.query_buffer[:] = self.query_buffer[-128:]
 
     def expect(self, marker):
         deadline = time.monotonic() + 10
@@ -105,8 +138,13 @@ class Shell:
         os.write(self.terminal, keys)
 
     def command(self, code=''):
+        self.command_number += 1
+        marker = f'__PTY_COMMAND_DONE_{self.command_number}__'
+        if self.completion_marker:
+            code = (code + '; ' if code else '') + f'printf "\\n{marker}\\n"'
         self.send(code.encode() + b'\r')
-        return self.expect(self.prompt)
+        output = self.expect(f'\n{marker}\n'.encode()) if self.completion_marker else b''
+        return output + self.expect(self.prompt)
 
     def check_warnings(self):
         for message in (
@@ -117,8 +155,8 @@ class Shell:
         ):
             assert message not in self.transcript, self.transcript.decode(errors='replace')
 
-    def finish(self, expected=0):
-        self.send(f'exit {expected}\r'.encode())
+    def finish(self, expected=0, command='exit'):
+        self.send(f'{command} {expected}\r'.encode())
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             finished, status = os.waitpid(self.pid, os.WNOHANG)
@@ -128,7 +166,7 @@ class Shell:
                 self.check_warnings()
                 return
             self.read(.02)
-        raise AssertionError('interactive Bash did not exit')
+        raise AssertionError('interactive shell did not exit')
 
     def close(self):
         handlers = {

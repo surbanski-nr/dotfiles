@@ -4,6 +4,7 @@ name: dotfiles-test
 services:
   dev:
     image: dotfiles:local
+    pull_policy: never
     build: .
     group_add:
       - "${DOTFILES_DOCKER_GID:-0}"
@@ -15,6 +16,7 @@ services:
       DOTFILES_UID: ${DOTFILES_UID:-1001}
       DOTFILES_GID: ${DOTFILES_GID:-1001}
       DOTFILES_DOCKER_GID: ${DOTFILES_DOCKER_GID:-0}
+      SHELL: ${DOTFILES_SHELL:-/usr/bin/fish}
       DOCKER_HOST: unix:///var/run/docker.sock
       TERM: xterm-256color
       COLORTERM: ${COLORTERM:-truecolor}

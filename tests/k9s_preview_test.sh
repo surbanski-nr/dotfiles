@@ -25,18 +25,20 @@ cleanup_integration() {
 }
 
 if [[ ${1:-} == integration ]]; then
-  test_root=$(mktemp -d "$PWD/k9s-preview-test.XXXXXX")
+  test_root=$(mktemp -d "/tmp/dotfiles-k9s-preview.XXXXXX")
   checkout=$test_root/checkout
   tmux_socket=$test_root/tmux.socket
   task_executable=$(type -P task)
-  cp -a "$repo_dir" "$checkout"
+  mkdir "$checkout"
+  cp -a "$repo_dir/Taskfile.yml" "$repo_dir/scripts" "$repo_dir/tests" "$repo_dir/k9s" "$checkout/"
 
   trap cleanup_integration EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
   printf -v command '%q --dir %q k9s' "$task_executable" "$checkout"
-  # tmux supplies a terminal and a readable TUI capture, without loading dotfiles.
+  printf -v command '%q --login --interactive --command %q' "${SHELL:-/bin/bash}" "$command"
+  # tmux supplies a terminal and TUI capture without loading tmux configuration.
   tmux -S "$tmux_socket" -f /dev/null new-session -d -s preview-check -x 140 -y 45 "$command" \
     \; set-option -t preview-check remain-on-exit on
   deadline=$((SECONDS + 600))
@@ -49,7 +51,7 @@ if [[ ${1:-} == integration ]]; then
     if [[ $screen == *preview-logger* && $screen == *Running* ]]; then
       break
     fi
-    if (( SECONDS >= deadline )); then
+    if ((SECONDS >= deadline)); then
       printf '%s\n' "$screen" >&2
       exit 1
     fi
@@ -60,7 +62,7 @@ if [[ ${1:-} == integration ]]; then
   tmux -S "$tmux_socket" send-keys -t preview-check Enter
   deadline=$((SECONDS + 30))
   until [[ $(tmux -S "$tmux_socket" display-message -p -t preview-check '#{pane_dead}') == 1 ]]; do
-    if (( SECONDS >= deadline )); then
+    if ((SECONDS >= deadline)); then
       tmux -S "$tmux_socket" capture-pane -p -t preview-check >&2
       exit 1
     fi
@@ -70,7 +72,7 @@ if [[ ${1:-} == integration ]]; then
   printf 'k9s_preview: real preview passed; logs: %s\n' "$test_root"
   exit 0
 fi
-if (( $# > 0 )); then
+if (($# > 0)); then
   printf 'usage: k9s_preview_test.sh [integration]\n' >&2
   exit 2
 fi

@@ -47,6 +47,7 @@ health_stage 'locked mise installations' mise install --dry-run-code --locked
 health_stage 'runtime account' test "$(id -u devcontainer)" = "$(id -u)"
 health_stage 'runtime UID' test "$(id -u)" = "${DOTFILES_UID:-1000}"
 health_stage 'runtime GID' test "$(id -g)" = "${DOTFILES_GID:-1000}"
+health_stage 'runtime login shell' test "$(getent passwd devcontainer | cut -d: -f7)" = "$SHELL"
 runtime_groups=" $(id -G) "
 if [[ ${DOTFILES_GID:-1000} != 0 &&
   ${DOTFILES_DOCKER_GID:-0} != 0 &&
@@ -74,6 +75,8 @@ health_stage 'terminal cursor addressing' timeout --kill-after=2s 5s \
 health_stage 'Docker daemon access' timeout --kill-after=5s 30s \
   docker info --format '{{.ServerVersion}}'
 health_stage 'Bash history' timeout --kill-after=5s 180s bash tests/bash_history_test.sh
+health_stage 'Fish terminal fixtures' timeout --kill-after=5s 120s python3 tests/fish_pty_test.py
+health_stage 'Fish terminal integrations' timeout --kill-after=5s 120s python3 tests/fish_pty_test.py --integration
 
 for tool in rg fzf zoxide uv terraform kubectx kubens yq task; do
   # shellcheck disable=SC1090
@@ -171,7 +174,7 @@ done
 health_stage tmux health_tmux "$(type -P tmux)" "$health_home" \
   "$repo_dir/tmux/.tmux.conf" /opt/tmux/plugins "${plugins[@]}"
 
-printf 'container-tools: checking shared SSH agent and Neovim from tmux login Bash\n'
+printf 'container-tools: checking shared SSH agent in Bash and Fish, and Neovim from tmux\n'
 
 login_bash() {
   local command
@@ -179,6 +182,14 @@ login_bash() {
   # Compose exec -T has no controlling terminal for interactive Bash startup.
   printf -v command '%q ' bash --login -ic "$@"
   SHELL=/bin/bash timeout --kill-after=2s 15s \
+    script --quiet --return --command "$command" /dev/null </dev/null
+}
+
+login_fish() {
+  local command
+
+  printf -v command '%q ' fish --login -ic "$@"
+  SHELL=/bin/bash timeout --kill-after=2s 30s \
     script --quiet --return --command "$command" /dev/null </dev/null
 }
 
@@ -195,15 +206,28 @@ health_stage 'SSH agent startup' timeout --kill-after=2s 10s bash -c '
 '
 health_stage 'empty SSH agent in login Bash' login_bash \
   'ssh-add -l >/dev/null 2>&1; [[ $? -eq 1 ]]'
+# shellcheck disable=SC2016
+health_stage 'empty SSH agent in login Fish' login_fish \
+  'ssh-add -l >/dev/null 2>&1; test $status -eq 1'
 ssh-keygen -q -t ed25519 -N '' -C container-check -f "$health_home/ssh-key"
 tmux -S "$tmux_socket" new-session -d -s check
+health_stage 'tmux default shell' test "$(tmux -S "$tmux_socket" show-options -gv default-shell)" = "$SHELL"
 # shellcheck disable=SC2016
 health_stage 'add SSH key from login Bash' login_bash \
   'ssh-add "$1"' agent-check "$health_home/ssh-key"
 # shellcheck disable=SC2016
 health_stage 'shared SSH key after Bash reload' login_bash \
   'source "$HOME/.bashrc"; ssh-add -T "$1"' \
-    agent-check "$health_home/ssh-key.pub"
+  agent-check "$health_home/ssh-key.pub"
+# shellcheck disable=SC2016
+health_stage 'shared SSH key after Fish reload' login_fish \
+  'source "$HOME/.config/fish/config.fish"; ssh-add -T "$argv[1]"' \
+  "$health_home/ssh-key.pub"
+# shellcheck disable=SC2016
+shell_probe='lua assert(vim.fn.system([=[if [[ -n $BASH_VERSION ]]; then printf bash-command; fi]=]) == "bash-command")'
+# shellcheck disable=SC2016
+health_stage 'Neovim shell commands from Fish' login_fish \
+  'nvim --headless -e -c "$argv[1]" +qa!' "$shell_probe"
 printf -v command 'ssh-add -T %q && nvim --version > %q' \
   "$health_home/ssh-key.pub" "$health_home/tmux-nvim-version"
 tmux -S "$tmux_socket" send-keys -t check "$command" Enter

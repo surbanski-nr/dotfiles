@@ -15,6 +15,7 @@ services:
       DOTFILES_UID: ${DOTFILES_UID:-1000}
       DOTFILES_GID: ${DOTFILES_GID:-1000}
       DOTFILES_DOCKER_GID: ${DOTFILES_DOCKER_GID:-0}
+      SHELL: ${DOTFILES_SHELL:-/usr/bin/fish}
       DOCKER_HOST: unix:///var/run/docker.sock
       SSH_AUTH_SOCK: /run/ssh-agent
       TERM: xterm-256color

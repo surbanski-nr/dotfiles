@@ -50,6 +50,12 @@ artifact_layout() {
       SPEC_DESTS=("shellcheck-$version")
       SPEC_LINKS=("shellcheck:shellcheck-$version")
       ;;
+    fish)
+      SPEC_FORMAT=xz-member
+      SPEC_MEMBER=fish
+      SPEC_DESTS=("fish-$version")
+      SPEC_LINKS=("fish:fish-$version")
+      ;;
     oh-my-posh | kubectl | kind | shfmt | yq)
       SPEC_FORMAT=raw
       SPEC_MEMBER=

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+case ${0##*/} in
+fzf)
+  [[ ${1:-} == --fish ]] || exit 2
+  # shellcheck disable=SC2016
+  printf '%s\n' \
+    'function fzf-history-widget' \
+    '  commandline --replace $TEST_FZF_SELECTION' \
+    'end' \
+    'bind ctrl-r fzf-history-widget'
+  ;;
+zoxide)
+  [[ ${1:-}:${2:-} == init:fish ]] || exit 2
+  # shellcheck disable=SC2016
+  printf '%s\n' \
+    'function __test_zoxide --on-event fish_prompt' \
+    '  printf "zoxide\n" >> $TEST_PROMPT_LOG' \
+    'end' \
+    'function z; cd $argv; end'
+  ;;
+oh-my-posh)
+  if [[ ${1:-}:${2:-} == init:fish ]]; then
+    # shellcheck disable=SC2016
+    printf '%s\n' \
+      'function __test_posh --on-event fish_prompt' \
+      '  printf "posh\n" >> $TEST_PROMPT_LOG' \
+      'end'
+  fi
+  ;;
+kubectl)
+  case ${1:-}:${2:-} in
+    completion:fish)
+      printf '%s\n' 'complete --command kubectl --arguments fixture-pod'
+      ;;
+    get:pods)
+      printf '%s\n' api.pod api-other broken-pod
+      ;;
+    logs:broken-pod)
+      printf 'partial log\n'
+      exit 7
+      ;;
+    logs:*)
+      printf 'logs for %s\n' "$2"
+      ;;
+    *) exit 2 ;;
+  esac
+  ;;
+clear)
+  printf '\n__BOUND_CLEAR__\n'
+  ;;
+kubectx)
+  printf 'argc=%s first=<%s> second=<%s>\n' "$#" "$1" "$2"
+  exit 7
+  ;;
+esac

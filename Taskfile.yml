@@ -98,7 +98,7 @@ tasks:
           exec \
           --user devcontainer \
           dev \
-          bash --login
+          sh -c 'exec "$SHELL" --login'
 
   devcontainer:build:
     desc: Build the independent Debian development image
@@ -173,6 +173,7 @@ tasks:
     deps:
       - validate:bash
       - validate:configs
+      - validate:fish
       - validate:nvim2
       - validate:scripts
       - validate:tmux
@@ -190,6 +191,12 @@ tasks:
     deps: [tools:yamllint]
     cmds:
       - bash scripts/validate configs
+
+  validate:fish:
+    desc: Check Fish syntax and real terminal interaction
+    deps: [tools:fish, tools:python]
+    cmds:
+      - bash scripts/validate fish
 
   validate:nvim2:
     desc: Check Nvim2 Lua formatting, shell test scripts and lockfiles
@@ -272,20 +279,19 @@ tasks:
           build \
           --no-cache
       - |
-        # Exercise GIDs already present in the image; the full test uses new IDs.
-        for runtime_id in 1000 0; do
+        # Cover existing GIDs and the Bash fallback before the full tool checks.
+        for runtime in 1000:/usr/bin/fish 0:/usr/bin/fish 1001:/bin/bash 0:/bin/bash; do
+          runtime_id=${runtime%%:*}
+          login_shell=${runtime#*:}
           timeout --foreground --kill-after=5s 30s \
             docker compose --file compose.test.yaml run \
               --rm \
               --no-deps \
               --no-TTY \
-              --pull never \
               --env "DOTFILES_UID=$runtime_id" \
               --env "DOTFILES_GID=$runtime_id" \
-              dev bash -ec '
-                test "$(id -u)" = "$DOTFILES_UID"
-                test "$(id -g)" = "$DOTFILES_GID"
-              '
+              --env "SHELL=$login_shell" \
+              dev bash /opt/dotfiles/tests/devcontainer_shell_test.sh
         done
       - |
         docker_socket=${DOTFILES_DOCKER_SOCKET:-/var/run/docker.sock}
@@ -307,6 +313,12 @@ tasks:
     run: once
     cmds:
       - bash scripts/install-validation-tool actionlint
+
+  tools:fish:
+    internal: true
+    run: once
+    cmds:
+      - bash scripts/install-validation-tool fish
 
   tools:shellcheck:
     internal: true

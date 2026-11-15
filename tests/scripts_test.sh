@@ -359,14 +359,19 @@ set -euo pipefail
 [[ $3 == compose.yaml || $3 == compose.test.yaml ]]
 operation=$4
 if [[ $operation == up || $operation == run ]]; then
-  if [[ " ${*:5} " != *' --pull never '* ]]; then
+  if [[ $operation == run && $3 == compose.test.yaml ]]; then
+    # Compose 2.26 reads run's pull policy from the service configuration.
+    [[ " ${*:5} " != *' --pull '* ]]
+    [[ $(awk '$1 == "pull_policy:" { print $2 }' "$3") == never ]]
+  elif [[ " ${*:5} " != *' --pull never '* ]]; then
     printf 'Compose must use the locally built development image\n' >&2
     exit 1
   fi
 fi
 if [[ $operation == exec ]]; then
   if [[ $3 == compose.yaml ]]; then
-    [[ ${*:5} == '--user devcontainer dev bash --login' ]]
+    [[ $# == 10 && ${*:5:5} == '--user devcontainer dev sh -c' &&
+      ${10} == 'exec "$SHELL" --login' ]]
   else
     [[ ${*:5} == '-T --user devcontainer dev '* ]]
     [[ ${*:5} == *'/opt/dotfiles/tests/container_tools_runner.sh'* ]]
@@ -397,7 +402,9 @@ for task_name in devcontainer test:devcontainer; do
       if [[ $task_name == test:devcontainer ]]; then
         expected_operations+=$'\n'$compose_file:run
         if [[ $failure != run ]]; then
-          expected_operations+=$'\n'$compose_file:run
+          for _ in 1 2 3; do
+            expected_operations+=$'\n'$compose_file:run
+          done
         fi
       fi
       if [[ $failure != run ]]; then
@@ -421,7 +428,7 @@ done
 
 task_fixture=$test_root/task-fixture
 mkdir -p "$task_fixture/scripts"
-cp "$repo_dir/Taskfile.yml" "$task_fixture/Taskfile.yml"
+cp "$repo_dir/Taskfile.yml" "$repo_dir/compose.test.yaml" "$task_fixture/"
 cat >"$task_fixture/scripts/dotfiles-release-ci" <<'BASH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -437,6 +444,8 @@ run_command env PATH="$compose_bin:$PATH" TEST_COMPOSE_LOG="$compose_log" \
 assert_status 0 'test aggregate'
 [[ $(<"$offline_log") == ubuntu2404 ]] || fail 'test did not forward the offline platform alias'
 expected_operations='compose.test.yaml:build
+compose.test.yaml:run
+compose.test.yaml:run
 compose.test.yaml:run
 compose.test.yaml:run
 compose.test.yaml:up

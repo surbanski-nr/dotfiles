@@ -16,7 +16,7 @@ unset path_entries entry clean_path
 
 usage() {
   printf '%s\n' \
-    'usage: validate {bash|configs|nvim2|scripts|tmux|tools|workflows}' \
+    'usage: validate {bash|configs|fish|nvim2|scripts|tmux|tools|workflows}' \
     >&2
   exit 2
 }
@@ -181,6 +181,13 @@ validate_bash() {
   run_test 60s python3 tests/bash_pty_test.py
 }
 
+validate_fish() {
+  require_command fish
+  require_command python3
+  check_shell_syntax fish fish/.config/fish/config.fish
+  run_test 120s python3 tests/fish_pty_test.py
+}
+
 validate_scripts() {
   require_command bash
   require_command git
@@ -206,6 +213,7 @@ validate_scripts() {
     tests/dotfiles_release_runner.sh
     tests/dotfiles_release_ci_test.sh
     tests/dev_vm_test.sh
+    tests/devcontainer_shell_test.sh
     tests/container_tools_runner.sh
     tests/k9s_preview_test.sh
     tests/offline_debug_adapter_test.sh
@@ -626,6 +634,9 @@ case ${1:-} in
     ;;
   configs)
     validate_configs
+    ;;
+  fish)
+    validate_fish
     ;;
   nvim2)
     validate_nvim2

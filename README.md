@@ -86,6 +86,15 @@ builds.
 
 Both flows expose tools through `~/dotfiles-releases/current/bin`.
 
+#### Selected configuration with bstow
+
+`bstow` links selected configuration files from this checkout into `$HOME`.
+On a new host with Bash, tmux and k9s installed, run from the checkout:
+
+```bash
+./bstow stow bash tmux k9s
+```
+
 #### Devcontainer image
 
 Another option is to run the development environment from inside a docker container.
@@ -114,7 +123,16 @@ mkdir -p "$HOME/work" "$HOME/bin" \
   "${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect"
 
 docker compose up -d --wait
-docker compose exec --user devcontainer dev bash
+docker compose exec --user devcontainer dev sh -c 'exec "$SHELL" --login'
+```
+
+Compose sets `SHELL` from `DOTFILES_SHELL`, defaulting to `/usr/bin/fish`.
+To switch to Bash with the existing image and HOME:
+
+```bash
+export DOTFILES_SHELL=/bin/bash
+docker compose up -d --no-build --pull never --wait
+docker compose exec --user devcontainer dev sh -c 'exec "$SHELL" --login'
 ```
 
 ## Versions
@@ -148,4 +166,5 @@ bash scripts/install-validation-tool task
 ```
 
 `task validate` runs linters and local fixture tests, including in GitHub Actions.
-It works without Docker or LXD services.
+It works without Docker or LXD services and downloads a pinned Fish for the
+terminal tests through `validation.env`.

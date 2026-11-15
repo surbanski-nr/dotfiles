@@ -71,7 +71,7 @@ host workspace.
 ### Shared SSH agent
 
 Keep one agent on the host. Compose forwards its socket as `/run/ssh-agent`;
-every container Bash terminal, tmux window and pane inherits that socket.
+every container Bash or Fish terminal, tmux window and pane inherits that socket.
 Adding a key on the host makes it available in all of them immediately.
 The agent starts empty and asks for no passphrase until you run `ssh-add` on
 the host.
@@ -150,14 +150,17 @@ Container Bash preserves the forwarded agent instead of starting another one.
 
 Stopping or restarting an agent, including after a reboot, clears its keys.
 Systemd starts an empty agent and never asks for a passphrase. Run `ssh-add`
-again to unlock your keys. If its socket was recreated, recreate the container
-to refresh the socket mount:
+again to unlock your keys. For a stopped container after a host reboot, use
+[restart after a host reboot](#restart-after-a-host-reboot).
+
+If the agent socket is replaced while the container is still running, start
+the host agent first, then recreate the container to refresh its socket mount:
 
 ```bash
-docker compose up -d --no-build --wait --force-recreate
+docker compose up -d --no-build --pull never --wait --force-recreate
 ```
 
-Then unlock the keys on the host again.
+The existing HOME volume and host state mounts are retained.
 
 ### Everyday container and shared state
 
@@ -165,8 +168,8 @@ From the checkout, run:
 
 ```bash
 docker compose up -d --wait
-docker compose exec --user devcontainer dev bash
-# Inside Bash:
+docker compose exec --user devcontainer dev fish
+# Inside Fish:
 tmux new-session -A -s work
 ```
 
@@ -180,7 +183,7 @@ Compose always mounts the host Neovim state, tmux-resurrect data, read-only
 `~/bin` overrides and SSH agent. Neovim's ShaDa and Telescope history and tmux
 saves can therefore follow you between the container and an online or offline
 host installation.
-The named HOME volume preserves Bash history, Kubernetes credentials and other
+The named HOME volume preserves Bash and Fish history, Kubernetes credentials and other
 user files when the everyday container is replaced or upgraded. It contains
 configuration links and additional mise installations. Bundled tools and
 plugins remain in the image.
@@ -209,14 +212,51 @@ project name comes from the checkout directory. To stop the container while
 keeping its HOME, run `docker compose down`. Add `--volumes` to also remove
 that private HOME; the host bind directories remain.
 
-Bash reads the image's ordinary `.bashrc`, including mise shims and Mason
-binaries in PATH. `EDITOR`, `VISUAL` and `GIT_EDITOR` remain `vi`.
+Fish defines its environment, PATH, command shortcuts and terminal integrations
+in Fish syntax. Its PATH puts mise shims ahead of Mason binaries. The terminal
+uses native zoxide navigation, Fish history, autosuggestions, fzf bindings and
+the shared Oh My Posh theme. It inherits the SSH socket forwarded by Compose.
+Use a Bash session for the Bash host diagnostic `dotfiles-check`. Neovim shell
+commands use Bash.
+`EDITOR`, `VISUAL` and `GIT_EDITOR` remain `vi`.
 Compose sets `TERM=xterm-256color` for terminal applications.
 `vim/setup` remains a manual helper in the checkout; setup scripts, releases
 and images do not run or link it into HOME.
 The tmux prefix remains `Ctrl+a`. If an outer host tmux uses the same prefix,
 press `Ctrl+a Ctrl+a` before the inner tmux command. Leaving tmux keeps the
 container running. Recreating it terminates its processes and tmux sessions.
+
+`bstow` links `/opt/dotfiles/fish/.config/fish/config.fish` to the standard
+user configuration path `~/.config/fish/config.fish`, just like the Bash files.
+Put Fish-specific personal settings in `~/.extras.fish` and reload with
+`source ~/.config/fish/config.fish` in Fish. Keep Bash personal settings in
+`~/.extras`.
+Compose sets `SHELL=${DOTFILES_SHELL:-/usr/bin/fish}` for programs choosing a
+shell, and the entrypoint records it as the account's login shell. Scripts
+retain their Bash/sh shebangs. `task devcontainer:enter` opens the selected
+shell with `--login`.
+
+To switch an existing instance to Bash, use the same host UID/GID and socket
+settings as at startup:
+
+```bash
+export DOTFILES_SHELL=/bin/bash
+docker compose up -d --no-build --pull never --wait
+docker compose exec --user devcontainer dev sh -c 'exec "$SHELL" --login'
+```
+
+Store the override in the host environment or Compose's `.env` file.
+Recreating updates the environment and login shell, so new tmux sessions use
+Bash too. It terminates active sessions and retains HOME. No configuration
+unlinking or manual `chsh` is needed. Unset the override and repeat `up` to
+restore Fish. For just one Bash session, use
+`docker compose exec --user devcontainer dev bash --login`.
+
+Fish is installed through the official Fish 4 APT repository for Debian 13,
+using HTTPS and a repository-scoped signing key. For terminal tests,
+`task validate:fish` installs a separate pinned release from `validation.env`
+into the checkout's `bin/` using the Fish archive recipe in `scripts/setup-recipes-lib`.
+Online setup and offline releases use `tools.env`, which omits Fish.
 
 Configuration lives in `/opt/dotfiles`, bundled mise tools in `/opt/mise`, Neovim
 plugins, parsers and Mason tools in `/opt/nvim2`, and tmux plugins in
@@ -238,11 +278,45 @@ If an upgrade adds, removes or renames configuration files, run ordinary
 ```
 
 New config packages also need links in an existing HOME volume. For example,
-after upgrading to an image that includes Midnight Commander:
+after upgrading to an image that includes Fish:
 
 ```bash
-"$DOTFILES/bstow" -d "$DOTFILES" -t "$HOME" stow mc
+/opt/dotfiles/bstow -d /opt/dotfiles -t "$HOME" stow fish
 ```
+
+Fish's default greeting and prompt after an upgrade can indicate that HOME
+still contains its generated template instead of the configuration link.
+If `~/.config/fish/config.fish` is a regular file, preserve it first, for example
+with `mv -n ~/.config/fish/config.fish ~/.config/fish/config.fish.before-bstow`.
+Then run the stow command above and reload with
+`source ~/.config/fish/config.fish` in Fish. `bstow` preserves existing regular
+files and reports conflicts; image upgrades do not replace personal configuration.
+
+### Restart after a host reboot
+
+For a container previously created with `docker compose up`, run this one-liner
+on the host, beside the same `compose.yaml`, using the same user and Docker
+context. It uses the fixed socket from [shared SSH agent](#shared-ssh-agent):
+
+```bash
+export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-$HOME/.ssh}/dotfiles-ssh-agent.socket"; mkdir -p -m 700 "$(dirname "$SSH_AUTH_SOCK")" && { ssh-add -l >/dev/null 2>&1 || [[ $? -eq 1 ]] || { rm -f -- "$SSH_AUTH_SOCK" && eval "$(ssh-agent -a "$SSH_AUTH_SOCK" -s)"; }; } && ssh-add "$HOME/.ssh/github" && docker compose start && docker compose exec --user devcontainer dev sh -c 'exec "$SHELL" --login'
+```
+
+Use your actual key filename in place of `github`. The command starts or reuses
+the host agent, unlocks the key, starts the existing container and opens its
+selected login shell.
+An empty agent returns status 1 from `ssh-add -l`, so it is reused. An unreachable
+agent has its stale socket removed before a new agent is started.
+
+The agent starts before the container because Docker binds the socket at
+container startup. Starting a stopped container binds the current socket at
+the original host path, including when the socket was recreated after reboot.
+
+`docker compose start` retains the image, SHELL, UID/GID, Docker socket group and mounts
+configured by the previous `up`. It needs no repeated UID/GID exports and does
+not build or pull an image. HOME and shared host state are retained.
+If you removed the container with `down`, or want to change its image or mounts,
+use host preparation and `docker compose up` again.
 
 ### User IDs and ready images
 
@@ -254,7 +328,7 @@ IDs before starting an already built or downloaded image:
 ```bash
 export DOTFILES_UID="$(id -u)" DOTFILES_GID="$(id -g)"
 docker compose up -d --wait
-docker compose exec --user devcontainer dev bash
+docker compose exec --user devcontainer dev sh -c 'exec "$SHELL" --login'
 ```
 
 The build prepares HOME and tools as root for the fixed `dotfiles` group
@@ -533,7 +607,7 @@ Edit the TOML and regenerate the lock; do not edit generated files by hand.
 `task test` runs `test:offline`, then `test:devcontainer`. The offline part requires
 a clean committed checkout so the archive matches its recorded source commit.
 Image builds and `task test:devcontainer` accept uncommitted changes.
-Mise remains installed in the runtime image; use `mise` directly from its Bash shell.
+Mise remains installed in the runtime image; use `mise` directly from its Fish shell.
 
 Mise supports several installed versions of one tool. The first entry in its
 TOML array is the default. Kubectl and Helm list the same retained versions as
@@ -586,20 +660,21 @@ mise ls --installed kubectl
 mise ls --current kubectl
 ```
 
-Or select it for commands in the current Bash session, including a tmux pane:
+Or select it for commands in the current Fish session, including a tmux pane:
 
-```bash
-export MISE_KUBECTL_VERSION=1.34.12
-export MISE_HELM_VERSION=3.21.0
+```fish
+set -gx MISE_KUBECTL_VERSION 1.34.12
+set -gx MISE_HELM_VERSION 3.21.0
 # Restore the image defaults:
-unset MISE_KUBECTL_VERSION MISE_HELM_VERSION
+set -e MISE_KUBECTL_VERSION
+set -e MISE_HELM_VERSION
 ```
 
 Use these variables with the image's mise shims. The host installation's
 `KUBECTL_VERSION` and `HELM_VERSION` belong to its offline launchers.
 
 `task devcontainer` uses the everyday `compose.yaml`: it builds without cache,
-starts the container and opens a login Bash shell. Exiting leaves the container
+starts the container and opens a login Fish shell. Exiting leaves the container
 running, just as `task dev` leaves its VM running and `task k9s` leaves its cluster
 running. These development tasks do not run tests.
 
@@ -607,12 +682,15 @@ The individual development tasks also use `compose.yaml`:
 
 - `devcontainer:build` builds the local `latest` image without cache.
 - `devcontainer:up` calls that build task, then starts the container.
-- `devcontainer:enter` opens a login Bash shell in the running container; `devcontainer` calls it after startup.
+- `devcontainer:enter` opens the selected login shell in the running container. `devcontainer` calls it after startup.
 - `devcontainer:clean` removes the container and retains its HOME volume and shared host state.
 
 `task test:devcontainer` uses `compose.test.yaml` to build `dotfiles:local`, start
 its separate container and run functional checks. Task's `defer` removes that
 container even when build, startup or tests fail. Its project is `dotfiles-test`.
+The service uses `pull_policy: never` for the locally built image, including
+one-off UID/GID probes. This also works with the image's Compose 2.26, whose
+`run` command has no `--pull` option.
 HOME, Neovim state, tmux saves and `bin` live in its disposable filesystem, with
 no persistent volume, host workspace or SSH agent. It shares only the Docker
 socket. The everyday container can keep running while you test another tool version.
@@ -653,12 +731,14 @@ Ansible LSP already receives that venv in its own `cmd_env.PATH`.
 `tests/container_tools_runner.sh` runs inside the image via
 `test:devcontainer`. It uses the functional cases under `tests/tools/` shared
 with `tests/offline_tools_runner.sh`, plus the full Nvim2 runner. It checks tool
-behavior, Python dependencies, Bash history, tmux configuration and plugins,
-and Neovim from a tmux login shell. The test container defaults to UID/GID 1001
+behavior, Python dependencies, Bash history, Fish PTY sessions with fixtures and
+real image integrations, tmux configuration and plugins, and Neovim from tmux Fish.
+The test container defaults to UID/GID 1001
 to exercise a ready image with non-default host IDs. It also checks writable
 HOME and tool directories, runtime groups and SSH account lookup.
 It also starts a private test agent, adds a temporary key from one Bash shell
-and verifies signing from another shell after reload and from a tmux pane.
+and verifies signing from Bash and Fish after reload and from a tmux Fish pane.
+It also executes Bash syntax through Neovim's shell command interface from Fish.
 This check uses no host SSH keys or host agent.
 Before the full checks, short-lived containers also check startup with GIDs
 1000 and 0, which already exist in the image. UID/GID 0 checks account startup.
@@ -673,7 +753,9 @@ Mason expectations come from the enabled Neovim configuration through its
 existing runner. There is one image tools runner; Task invokes it directly.
 
 `k9s_preview_test.sh` uses fakes by default to check failures and recovery;
-its explicit `integration` mode opens the real k9s TUI on kind. It uses tmux
+its explicit `integration` mode runs `task k9s` through the current login shell
+and opens the real k9s TUI on kind. Its private fixture copies only the required
+source directories, without validation binaries or build caches. It uses tmux
 with an empty configuration solely to supply a terminal and capture TUI output;
 tmux configuration and plugins are checked by `tests/tools/tmux.sh`.
 After `task test:devcontainer` has built the image, start a fresh test container
@@ -682,7 +764,7 @@ for the real preview check:
 ```bash
 docker compose --file compose.test.yaml up -d --no-build --wait
 docker compose --file compose.test.yaml exec --user devcontainer dev \
-  bash --login -ic 'bash /opt/dotfiles/tests/k9s_preview_test.sh integration'
+  fish --login -ic 'bash /opt/dotfiles/tests/k9s_preview_test.sh integration'
 docker compose --file compose.test.yaml down
 ```
 
@@ -732,7 +814,7 @@ gh release download dotfiles-SHORT_SHA --repo surbanski-nr/dotfiles \
   --pattern 'compose.yaml*'
 sha256sum --check --strict compose.yaml.sha256
 docker compose up -d --wait
-docker compose exec --user devcontainer dev bash
+docker compose exec --user devcontainer dev fish
 ```
 
 The repository Compose follows `latest`; the release Compose stays on its
@@ -749,6 +831,53 @@ For transport without registry access:
 docker save ghcr.io/surbanski-nr/dotfiles:COMMIT | gzip > dotfiles-image.tar.gz
 gzip -dc dotfiles-image.tar.gz | docker load
 ```
+
+### Image provenance in GitHub Packages
+
+GitHub Packages can display both `linux/amd64` and `unknown/unknown` under one
+image tag. `linux/amd64` is the runnable image. BuildKit also attaches a small
+JSON document describing the build, called a provenance attestation, in the
+SLSA format. Its manifest uses `unknown/unknown` because these metadata have no
+operating system or architecture.
+
+The current record contains:
+
+- the Dockerfile and BuildKit Dockerfile frontend;
+- the source repository and exact Git commit;
+- the pinned Debian base image and its SHA256 digest;
+- the builder platform, build start and finish times, and invocation ID.
+
+For example, this is a fragment of `runDetails.metadata` from a published build:
+
+```json
+{
+  "buildkit_metadata": {
+    "vcs": {
+      "revision": "286e3dbe833d6b0f3db75d73a97d6ac835f44f95",
+      "source": "https://github.com/surbanski-nr/dotfiles"
+    }
+  },
+  "startedOn": "2026-11-15T10:33:15.793894907Z",
+  "finishedOn": "2026-11-15T10:38:35.503105717Z"
+}
+```
+
+The dependency list in this record contains only the pinned Debian base image.
+Packages installed by apt and tools downloaded by mise or Mason are not
+enumerated individually.
+
+Read the complete provenance without pulling the image layers, replacing
+`COMMIT` with the image's full commit tag:
+
+```bash
+docker buildx imagetools inspect \
+  ghcr.io/surbanski-nr/dotfiles:COMMIT \
+  --format '{{json .Provenance}}'
+```
+
+The digest shown for `unknown/unknown` identifies the metadata manifest.
+To pull the runnable image, use the commit tag, the image index digest, or the
+`linux/amd64` manifest digest.
 
 ## Development VM host (LXD)
 
@@ -834,6 +963,14 @@ existing HOME path and files. Close existing sessions and user services for that
 account before the first rename. Exiting the shell keeps the VM running. A PAM
 login supplies the systemd user session needed by the shared SSH agent after
 the Bash/SSH configuration has been installed.
+
+`scripts/dev-vm-setup` does not set a root password. In the Debian cloud image,
+root's password is locked in `/etc/shadow`; there is no default root password.
+The bootstrap writes `devvm ALL=(ALL) NOPASSWD: ALL` to
+`/etc/sudoers.d/dotfiles-dev`, so `devvm` can open a root shell with `sudo -i`.
+The VM runs a full guest OS, and `task dev` opens Bash as `devvm`.
+Docker installed by `setup-system` uses the regular system daemon; rootless
+Docker requires separate configuration.
 
 Remove a development VM, including its private guest HOME and disk, with:
 
@@ -2729,6 +2866,16 @@ External prompt and fzf initialization is supplied by deterministic fixtures;
 release qualification separately exercises the packaged tools. Task supplies
 the private Python; util-linux `script` is required, with no host-dependent test skips. Each run uses
 temporary homes and cleans up its shells on failure or interruption.
+
+`validate:fish` checks Fish syntax and uses the same PTY process, timeout and
+cleanup support for separate Fish scenarios. It proves plain/login startup,
+shared configuration, directory aliases, argument and exit-code preservation,
+Ctrl-L, Ctrl-R/fzf, Ctrl-C, persistent history and accepted autosuggestions.
+Reload checks preserve PATH and prevent duplicate prompt hooks. The pinned
+standalone Fish release in `validation.env` makes this validation work without
+Docker. Container qualification additionally runs those scenarios against
+actual fzf, zoxide, kubectl and Oh My Posh installations, including Ctrl-T file
+selection and its Bash preview command.
 
 The Bash startup also conditionally loads distribution-owned Midnight
 Commander and bash-completion files. Their paths differ by supported
