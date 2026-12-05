@@ -143,8 +143,17 @@ When scrolling, the active window keeps up to ten lines of context at the
 top. It shows Markdown headings, YAML keys and list items, and the first lines
 of Python classes and functions, Go functions, methods, structs and interfaces,
 Lua functions and methods, and Bash functions. In Ansible, named plays and
-tasks use their `name:` line. When space above the first visible line is tight,
-outer headings share a line, separated by ` > `.
+tasks use their `name:` line.
+
+Sticky context also shows HTML elements, CSS rules and at-rules, JSON and JSONC
+keys, Terraform blocks and nested assignments, Dockerfile `FROM` stages and
+multiline instructions, and TypeScript declarations and functions, including
+JSX elements in TSX. In Helm templates it combines YAML keys and list items
+recognized by the embedded YAML parser with `define`, `block`, `if`, `range`
+and `with` blocks.
+
+When space above the first visible line is tight, outer headings share a line,
+separated by ` > `.
 
 Press `[C` to jump to the innermost pinned line and `<C-o>` to return. Press
 `<leader>tc` or run `:StickyContextToggle` to toggle sticky context for the session.

@@ -46,7 +46,7 @@ end
 
 local temporary = vim.fn.tempname()
 vim.fn.mkdir(temporary, 'p')
-vim.lsp.enable({ 'ansiblels', 'bashls', 'gopls', 'helm_ls', 'markdown_oxide', 'pyright', 'ruff', 'yamlls' }, false)
+vim.lsp.enable(vim.tbl_keys(require('custom.lsp').servers), false)
 
 local ok, failure = xpcall(function()
   if vim.treesitter.language.add 'markdown' then
@@ -190,6 +190,103 @@ local ok, failure = xpcall(function()
 
   if vim.treesitter.language.add 'bash' then
     check_document(temporary .. '/deploy.sh', { 'deploy() {' }, vim.list_extend(vim.fn['repeat']({ '  prepare' }, 40), { '}' }), { '', 'deploy' })
+  end
+
+  if vim.treesitter.language.add 'html' then
+    check_document(
+      temporary .. '/dashboard.html',
+      { '<main id="dashboard">', '  <section>' },
+      vim.list_extend(vim.fn['repeat']({ '    <p>Status</p>' }, 35), { '  </section>', '</main>' }),
+      { '<footer>End</footer>' }
+    )
+  end
+
+  if vim.treesitter.language.add 'css' then
+    check_document(
+      temporary .. '/dashboard.css',
+      { '@media (min-width: 40em) {', '  .panel {' },
+      vim.list_extend(vim.fn['repeat']({ '    color: red;' }, 35), { '  }', '}' }),
+      { '.footer { color: blue; }' }
+    )
+  end
+
+  if vim.treesitter.language.add 'json' then
+    check_document(
+      temporary .. '/settings.jsonc',
+      { '{', '  // Dashboard', '  "settings": {', '    "panels": [' },
+      vim.list_extend(vim.fn['repeat']({ '      { "title": "Status" },' }, 35), { '      { "title": "End" }', '    ]', '  },' }),
+      { '  "version": 1', '}' },
+      { '  "settings": {', '    "panels": [' }
+    )
+  end
+
+  if vim.treesitter.language.add 'terraform' then
+    check_document(
+      temporary .. '/main.tf',
+      { 'resource "terraform_data" "dashboard" {', '  input = {', '    panels = [' },
+      vim.list_extend(vim.fn['repeat']({ '      "Status",' }, 35), { '    ]', '  }', '}' }),
+      { 'output "ready" { value = true }' }
+    )
+  end
+
+  if vim.treesitter.language.add 'dockerfile' then
+    local build = { 'FROM debian:stable AS build', 'RUN <<EOF' }
+    vim.list_extend(build, vim.fn['repeat']({ '  echo ready' }, 35))
+    vim.list_extend(build, { 'EOF', 'COPY . /app' })
+    local runtime = 'FROM debian:stable AS runtime'
+    local stage_line = #build + 1
+    local dockerfile = vim.list_extend(vim.list_extend(build, { runtime }), vim.fn['repeat']({ 'RUN true' }, 35))
+    open_document(temporary .. '/Dockerfile', dockerfile)
+    expect_context(8, { 'FROM debian:stable AS build', 'RUN <<EOF' })
+    expect_context(stage_line, {})
+    expect_context(stage_line + 6, { runtime })
+  end
+
+  if vim.treesitter.language.add 'typescript' then
+    check_document(
+      temporary .. '/dashboard.ts',
+      { 'export class Dashboard {', '  render() {', '    const update = () => {' },
+      vim.list_extend(vim.fn['repeat']({ '      console.log("ready")' }, 35), { '    }', '  }', '}' }),
+      { 'export const status = "ready"' }
+    )
+  end
+
+  if vim.treesitter.language.add 'tsx' then
+    check_document(
+      temporary .. '/dashboard.tsx',
+      { 'export const Dashboard = () => (', '  <main>', '    <section>' },
+      vim.list_extend(vim.fn['repeat']({ '      <p>Status</p>' }, 35), { '    </section>', '  </main>', ')' }),
+      { 'export const status = "ready"' }
+    )
+  end
+
+  if vim.treesitter.language.add 'helm' then
+    local chart = temporary .. '/chart'
+    vim.fn.mkdir(chart .. '/templates', 'p')
+    assert(vim.fn.writefile({ 'apiVersion: v2', 'name: dashboard', 'version: 0.1.0' }, chart .. '/Chart.yaml') == 0)
+    if vim.treesitter.language.add 'yaml' then
+      local headings = {
+        'spec:',
+        '  template:',
+        '    spec:',
+        '      {{- if .Values.security }}',
+        '      securityContext:',
+        '        supplementalGroups:',
+      }
+      check_document(
+        chart .. '/templates/deployment.yaml',
+        vim.list_extend({ 'apiVersion: apps/v1', 'kind: Deployment', 'metadata:', '  name: {{ .Release.Name }}' }, headings),
+        vim.list_extend(vim.fn['repeat']({ '          - 10001' }, 35), { '      {{- end }}' }),
+        { 'status: {}' },
+        headings
+      )
+    end
+    check_document(
+      chart .. '/templates/_helpers.tpl',
+      { '{{- define "dashboard.labels" }}', '{{- with .Values.labels }}' },
+      vim.list_extend(vim.fn['repeat']({ '  {{ . | toYaml }}' }, 35), { '{{- end }}', '{{- end }}' }),
+      { '{{- /* Next helper */ -}}' }
+    )
   end
 end, debug.traceback)
 vim.fn.delete(temporary, 'rf')

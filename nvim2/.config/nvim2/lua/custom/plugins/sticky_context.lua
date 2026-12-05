@@ -1,14 +1,36 @@
 local api = vim.api
 local max_lines = 10
+local typescript_context = {
+  abstract_class_declaration = true,
+  class_declaration = true,
+  enum_declaration = true,
+  function_declaration = true,
+  generator_function_declaration = true,
+  interface_declaration = true,
+  internal_module = true,
+  method_definition = true,
+  public_field_definition = true,
+  type_alias_declaration = true,
+  variable_declarator = true,
+}
 local context_types = {
   bash = { function_definition = true },
+  css = { at_rule = true, keyframe_block = true, keyframes_statement = true, media_statement = true, rule_set = true, supports_statement = true },
+  dockerfile = {},
   go = { function_declaration = true, method_declaration = true, type_spec = true, type_alias = true },
+  helm = { block_action = true, define_action = true, if_action = true, range_action = true, with_action = true },
+  html = { element = true, script_element = true, style_element = true },
+  json = { pair = true },
   lua = { function_declaration = true },
   markdown = { section = true },
   python = { class_definition = true, function_definition = true },
+  terraform = { attribute = true, block = true, object_elem = true },
+  tsx = vim.tbl_extend('force', typescript_context, { jsx_element = true, jsx_self_closing_element = true }),
+  typescript = typescript_context,
   yaml = { block_mapping_pair = true, block_sequence_item = true },
 }
 local go_type_headers = { struct_type = true, interface_type = true }
+local typescript_functions = { arrow_function = true, function_expression = true, generator_function = true }
 local ansible_task_lists = { tasks = true, pre_tasks = true, post_tasks = true, handlers = true, block = true, rescue = true, always = true }
 
 local enabled = true
@@ -52,6 +74,9 @@ local function header_row(node, kind, buf, before, ansible)
   if kind == 'type_spec' or kind == 'type_alias' then
     local value = node:field('type')[1]
     if not value or not go_type_headers[value:type()] then return end
+  elseif kind == 'variable_declarator' or kind == 'public_field_definition' then
+    local value = node:field('value')[1]
+    if not value or not typescript_functions[value:type()] then return end
   elseif ansible and kind == 'block_sequence_item' then
     local name_row = ansible_name_row(node, buf, before)
     if name_row then return name_row end
@@ -59,21 +84,54 @@ local function header_row(node, kind, buf, before, ansible)
   return node:start()
 end
 
-local function context_rows(root, types, buf, top, limit, ansible)
+local function docker_stage_lookup(root)
+  -- The Dockerfile parser makes FROM a sibling of the stage instructions.
+  local next_child = root:iter_children()
+  local child = next_child()
+  local stage
+  return function(row)
+    while child and child:start() <= row do
+      if child:type() == 'from_instruction' then stage = child:start() end
+      child = next_child()
+    end
+    if stage and stage < row then return stage end
+  end
+end
+
+local function heading_rows(root, lang, buf, row, ansible)
+  local types = context_types[lang]
+  local node = root:named_descendant_for_range(row, 0, row, 1)
+  local rows = {}
+  while node and #rows < max_lines do
+    local kind = node:type()
+    if (types[kind] or (lang == 'dockerfile' and kind:match '_instruction$')) and node:start() < row then
+      local start = header_row(node, kind, buf, row, ansible)
+      if start and start ~= rows[#rows] then rows[#rows + 1] = start end
+    end
+    node = node:parent()
+  end
+  return rows
+end
+
+local function context_rows(parser, root, buf, top, limit, ansible)
   -- Use the scope of the first line that the overlay leaves visible.
+  local lang = parser:lang()
+  local docker_stage = lang == 'dockerfile' and docker_stage_lookup(root)
+  local helm_yaml = lang == 'helm' and parser:children().yaml
   local previous_rows
   for offset = 0, limit do
     local row = top + offset
-    local node = root:named_descendant_for_range(row, 0, row, 1)
-    local rows = {}
-    while node and #rows < max_lines do
-      local kind = node:type()
-      if types[kind] and node:start() < row then
-        local start = header_row(node, kind, buf, row, ansible)
-        if start and start ~= rows[#rows] then rows[#rows + 1] = start end
+    local rows = heading_rows(root, lang, buf, row, ansible)
+    if helm_yaml then
+      local tree = helm_yaml:tree_for_range({ row, 0, row, 1 }, { ignore_injections = true })
+      if tree then
+        vim.list_extend(rows, heading_rows(tree:root(), 'yaml', buf, row, false))
+        table.sort(rows, function(left, right) return left > right end)
+        rows = vim.list_slice(vim.fn.uniq(rows), 1, max_lines)
       end
-      node = node:parent()
     end
+    local stage = docker_stage and docker_stage(row)
+    if stage and #rows < max_lines and stage ~= rows[#rows] then rows[#rows + 1] = stage end
     local height = math.min(#rows, limit)
     if height == offset then return rows, height end
     if height < offset then
@@ -128,8 +186,7 @@ local function update()
   local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
   local filetype = vim.bo[buf].filetype
   local lang = vim.treesitter.language.get_lang(filetype)
-  local types = context_types[lang]
-  if not enabled or not types or vim.bo[buf].buftype ~= '' or api.nvim_win_get_config(win).relative ~= '' then
+  if not enabled or not context_types[lang] or vim.bo[buf].buftype ~= '' or api.nvim_win_get_config(win).relative ~= '' then
     close_context()
     return
   end
@@ -141,13 +198,14 @@ local function update()
     return
   end
   local id = update_id
-  parser:parse(nil, function(_, trees)
+  local range = lang == 'helm' and { top, top + limit + 1 } or nil
+  parser:parse(range, function(_, trees)
     if id ~= update_id or api.nvim_get_current_win() ~= win or api.nvim_get_current_buf() ~= buf then return end
     if not trees or not trees[1] then
       close_context()
       return
     end
-    local rows, height = context_rows(trees[1]:root(), types, buf, top, limit, filetype == 'yaml.ansible')
+    local rows, height = context_rows(parser, trees[1]:root(), buf, top, limit, filetype == 'yaml.ansible')
     show(win, buf, rows, height)
   end)
 end
