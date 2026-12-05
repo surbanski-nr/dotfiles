@@ -3,16 +3,6 @@ local class_module_color = { fg = '#c4b5fd', ctermfg = 183 } -- Soft lavender.
 -- local class_module_color = { fg = '#9994b8', ctermfg = 103 } -- Cool violet-gray.
 -- local class_module_color = { fg = '#9da6b2', ctermfg = 145 } -- Neutral steel gray.
 
-local terminal_background = { 0x14, 0x16, 0x1b }
-
-local function shade(amount)
-  local channels = {}
-  for _, channel in ipairs(terminal_background) do
-    channels[#channels + 1] = ('%02x'):format(math.floor(channel + (255 - channel) * amount + 0.5))
-  end
-  return '#' .. table.concat(channels)
-end
-
 local overrides = {
   Boolean = { fg = '#ffcaff', ctermfg = 13 },
   CursorLineNr = { fg = '#ff9e64', ctermfg = 214 },
@@ -61,6 +51,29 @@ local function apply()
   for name, value in pairs(overrides) do
     vim.api.nvim_set_hl(0, name, value)
   end
+end
+
+apply()
+local group = vim.api.nvim_create_augroup('nvim2-default-colors', { clear = true })
+vim.api.nvim_create_autocmd('ColorScheme', {
+  desc = 'Reapply the Nvim2 palette after a colorscheme change',
+  group = group,
+  callback = apply,
+})
+
+-- Uncomment to restore the terminal-derived backgrounds, gutter and status line.
+--[[
+local terminal_background = { 0x14, 0x16, 0x1b }
+
+local function shade(amount)
+  local channels = {}
+  for _, channel in ipairs(terminal_background) do
+    channels[#channels + 1] = ('%02x'):format(math.floor(channel + (255 - channel) * amount + 0.5))
+  end
+  return '#' .. table.concat(channels)
+end
+
+local function apply_terminal_colors()
   vim.api.nvim_set_hl(0, 'CursorLine', { bg = shade(0.16), ctermbg = 237 })
   vim.api.nvim_set_hl(0, 'LineNr', { fg = shade(0.40), ctermfg = 244 })
   vim.api.nvim_set_hl(0, 'StatusLine', { fg = '#e0e2ea', bg = shade(0.22), ctermfg = 255, ctermbg = 238 })
@@ -77,12 +90,11 @@ local function apply()
   end
 end
 
-apply()
-local group = vim.api.nvim_create_augroup('nvim2-default-colors', { clear = true })
+apply_terminal_colors()
 vim.api.nvim_create_autocmd('ColorScheme', {
-  desc = 'Reapply the Nvim2 palette after a colorscheme change',
+  desc = 'Restore the terminal-derived colors after a colorscheme change',
   group = group,
-  callback = apply,
+  callback = apply_terminal_colors,
 })
 vim.api.nvim_create_autocmd('TermResponse', {
   desc = 'Adapt the cursor line, line numbers and status line to the terminal background',
@@ -100,7 +112,7 @@ vim.api.nvim_create_autocmd('TermResponse', {
     for index, channel in ipairs { red, green, blue } do
       terminal_background[index] = tonumber(channel, 16) * 255 / (16 ^ #channel - 1)
     end
-    apply()
+    apply_terminal_colors()
   end,
 })
 
@@ -112,3 +124,4 @@ vim.api.nvim_create_autocmd('UIEnter', {
   callback = query_background,
 })
 if #vim.api.nvim_list_uis() > 0 then query_background() end
+]]
