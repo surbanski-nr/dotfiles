@@ -191,7 +191,8 @@ login_bash() {
 login_fish() {
   local command
 
-  printf -v command '%q ' fish --login -ic "$@"
+  # Bash handles script's command quoting and Fish starts with its own SHELL.
+  printf -v command '%q ' env SHELL=/usr/bin/fish fish --login -ic "$@"
   SHELL=/bin/bash timeout --kill-after=2s 30s \
     script --quiet --return --command "$command" /dev/null </dev/null
 }
@@ -230,7 +231,8 @@ health_stage 'shared SSH key after Fish reload' login_fish \
 shell_probe='lua assert(vim.fn.system([=[if [[ -n $BASH_VERSION ]]; then printf bash-command; fi]=]) == "bash-command")'
 # shellcheck disable=SC2016
 health_stage 'Neovim shell commands from Fish' login_fish \
-  'nvim --headless -e -c "$argv[1]" +qa!' "$shell_probe"
+  'test "$SHELL" = /usr/bin/fish; and nvim --headless -e -c "$argv[1]" +qa!' \
+  "$shell_probe"
 printf -v command 'ssh-add -T %q && nvim --version > %q' \
   "$health_home/ssh-key.pub" "$health_home/tmux-nvim-version"
 tmux -S "$tmux_socket" send-keys -t check "$command" Enter

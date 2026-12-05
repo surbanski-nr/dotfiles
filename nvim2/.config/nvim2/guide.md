@@ -139,6 +139,11 @@ Markdown, text and Git commit buffers wrap on screen at word boundaries.
 This does not insert newlines or reflow the saved file. Plain `j`/`k` still
 move by file lines; use `gj`/`gk` when you want displayed lines.
 
+When scrolling in Markdown or YAML, the active window keeps up to ten
+lines of context at the top. This includes enclosing Markdown headings and
+YAML keys and list items in files such as Helm values and Compose. Press
+`<leader>tc` or run `:StickyContextToggle` to toggle it for the session.
+
 Bundled Matchit extends `%` to supported block keywords, for example Bash
 `if`/`else`/`fi`. Its filetype rules are not a universal structural parser;
 see `:help matchit`.

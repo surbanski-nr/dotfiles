@@ -4,6 +4,8 @@
 # and the **arrow keys** to navigate. **Esc** cancels the selection and closes
 # the menu. Accept a gray autosuggestion with **Right Arrow**, take just the
 # next word with **Alt+Right Arrow**, or keep typing to ignore it.
+# To complete hidden files or directories, type the leading dot before Tab,
+# for example `cd ~/.` or `cat path/to/.`.
 
 status is-interactive; or return
 

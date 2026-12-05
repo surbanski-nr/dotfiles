@@ -47,6 +47,7 @@ test_files=(
   tool_selection_checks.lua
   path_checks.lua
   feature_checks.lua
+  context_checks.lua
   formatting_checks.lua
   pair_checks.lua
   snippet_checks.lua
