@@ -139,10 +139,15 @@ Markdown, text and Git commit buffers wrap on screen at word boundaries.
 This does not insert newlines or reflow the saved file. Plain `j`/`k` still
 move by file lines; use `gj`/`gk` when you want displayed lines.
 
-When scrolling in Markdown or YAML, the active window keeps up to ten
-lines of context at the top. This includes enclosing Markdown headings and
-YAML keys and list items in files such as Helm values and Compose. Press
-`<leader>tc` or run `:StickyContextToggle` to toggle it for the session.
+When scrolling, the active window keeps up to ten lines of context at the
+top. It shows Markdown headings, YAML keys and list items, and the first lines
+of Python classes and functions, Go functions, methods, structs and interfaces,
+Lua functions and methods, and Bash functions. In Ansible, named plays and
+tasks use their `name:` line. When space above the first visible line is tight,
+outer headings share a line, separated by ` > `.
+
+Press `[C` to jump to the innermost pinned line and `<C-o>` to return. Press
+`<leader>tc` or run `:StickyContextToggle` to toggle sticky context for the session.
 
 Bundled Matchit extends `%` to supported block keywords, for example Bash
 `if`/`else`/`fi`. Its filetype rules are not a universal structural parser;
