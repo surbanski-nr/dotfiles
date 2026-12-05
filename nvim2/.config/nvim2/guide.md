@@ -887,14 +887,19 @@ or progress-history settings are changed here.
 
 ### Completion and snippets
 
-| Action                                          | Keys                       |
-| ----------------------------------------------- | -------------------------- |
-| Open completion or documentation                | `<C-Space>`                |
-| Next or previous completion item                | `<C-n>`, `<C-p>` or arrows |
-| Accept selected completion                      | `<C-y>`                    |
-| Close completion menu                           | `<C-e>`                    |
-| Toggle signature help                           | `<C-k>`                    |
-| Move through snippet fields or out of a syntax pair | `<Tab>`, `<S-Tab>`      |
+| Action                                              | Keys                       |
+| --------------------------------------------------- | -------------------------- |
+| Open completion or documentation                   | `<C-Space>`                |
+| Next or previous completion item                    | `<C-n>`, `<C-p>` or arrows |
+| Accept the selected item and stay in Insert mode    | `<C-y>`                    |
+| Cancel completion and restore the typed text        | `<C-e>`                    |
+| Toggle signature help                               | `<C-k>`                    |
+| Move through snippet fields or out of a syntax pair | `<Tab>`, `<S-Tab>`          |
+
+In Markdown, type `./` to complete paths relative to the directory of the
+file you are editing. Moving through the menu previews the selected path in
+the buffer. After previewing a path, `<CR>` keeps it and starts a new line.
+Without an active snippet, `<Tab>` keeps the preview and inserts indentation.
 
 Blink's configured sources are `lsp`, `path` and `snippets`, with its portable
 Lua matcher. There is no Blink buffer-word source. Native Insert completion

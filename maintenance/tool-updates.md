@@ -74,6 +74,9 @@ bin/task dev DEV_PROJECT=default DEV_NETWORK=lxdbr0 DEV_STORAGE=default -- debia
 
 One persistent VM is reused per checkout and platform. Its name includes the
 platform, checkout hash and creation timestamp; the task prints it on entry.
+`dev` and `dev:clean` share a lock at `.cache/dotfiles-dev/<platform-alias>.lock`
+in the checkout while preparing or removing a VM. The lock is released before
+opening the interactive shell.
 First boot can take several minutes; `dev` waits up to ten minutes for the LXD
 agent after starting the VM. Guest preparation allows up to three attempts for
 transient LXD connection failures; other preparation errors stop the task.

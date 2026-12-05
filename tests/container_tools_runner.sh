@@ -106,6 +106,9 @@ for command_name in az aws claude codex copilot; do
     "$command_name" --version
 done
 
+health_stage 'CloudNativePG kubectl plugin' timeout --kill-after=5s 30s \
+  kubectl cnpg version
+
 for tool in kubectl helm; do
   # shellcheck disable=SC1090
   source "$repo_dir/tests/tools/$tool.sh"

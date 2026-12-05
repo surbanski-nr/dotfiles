@@ -98,6 +98,20 @@ url = "https://github.com/cli/cli/releases/download/v2.104.0/gh_2.104.0_linux_am
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/740718892"
 provenance = "github-attestations"
 
+[[tools."github:cloudnative-pg/cloudnative-pg"]]
+version = "1.30.2"
+backend = "github:cloudnative-pg/cloudnative-pg"
+specifiers = ["1.30.2"]
+
+[tools."github:cloudnative-pg/cloudnative-pg".options]
+asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz"
+
+[tools."github:cloudnative-pg/cloudnative-pg"."platforms.linux-x64"]
+checksum = "sha256:a926584a2506f2beff624af03d22eb742d6227e259e364e603ea2f88a791a507"
+checksum_source = "mise-versions"
+url = "https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.30.2/kubectl-cnpg_1.30.2_linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/cloudnative-pg/cloudnative-pg/releases/assets/758814501"
+
 [[tools.go]]
 version = "1.27.2"
 backend = "core:go"

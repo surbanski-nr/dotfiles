@@ -46,8 +46,10 @@ lxc_command() {
   timeout --kill-after=5s 600s lxc --project "$DEV_PROJECT" "$@"
 }
 
-# Only creation/preparation is serialized; independent interactive shells must coexist.
-exec 9>"$repo_dir/.git/dotfiles-dev-$alias.lock"
+lock_dir=$repo_dir/.cache/dotfiles-dev
+mkdir -p -- "$lock_dir"
+# Release the shared dev and clean lock before opening an interactive shell.
+exec 9>>"$lock_dir/$alias.lock"
 flock -w 1800 9 || report_error 'another VM preparation is still running'
 instances=$(lxc_command list --fast --format=json)
 matches=$(printf '%s\n' "$instances" | jq -c --arg root "$repo_dir" --arg alias "$alias" '

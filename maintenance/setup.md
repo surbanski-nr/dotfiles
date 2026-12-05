@@ -608,6 +608,9 @@ Edit the TOML and regenerate the lock; do not edit generated files by hand.
 a clean committed checkout so the archive matches its recorded source commit.
 Image builds and `task test:devcontainer` accept uncommitted changes.
 Mise remains installed in the runtime image; use `mise` directly from its Fish shell.
+Mise installs the CloudNativePG plugin from its official GitHub release.
+Run `kubectl cnpg version` to check the installed plugin. It uses the same
+upstream archive as the Krew index.
 
 Mise supports several installed versions of one tool. The first entry in its
 TOML array is the default. Kubectl and Helm list the same retained versions as

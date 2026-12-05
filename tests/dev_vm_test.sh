@@ -44,6 +44,7 @@ run_clean() {
 }
 run_clean >"$test_root/empty-clean.log" 2>&1 || fail 'cleanup failed without a VM'
 COLORTERM=truecolor run_dev >"$test_root/default.log" 2>&1
+[[ -z $(find "$checkout/.git" -mindepth 1 -print -quit) ]] || fail 'development VM tasks wrote into .git'
 [[ $(<"$TEST_DEV_STATE/shell-user") == devvm ]] || fail 'guest shell did not use the devvm account'
 [[ $(<"$TEST_DEV_STATE/shell-colorterm") == truecolor ]] || fail 'guest shell lost host truecolor support'
 vm=$(jq -r .name "$TEST_DEV_STATE"/vm-*.json)
