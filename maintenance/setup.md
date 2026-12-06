@@ -292,6 +292,41 @@ Then run the stow command above and reload with
 `source ~/.config/fish/config.fish` in Fish. `bstow` preserves existing regular
 files and reports conflicts; image upgrades do not replace personal configuration.
 
+### Fish history
+
+At each prompt, `history merge` picks up saved commands from other Fish
+sessions using the same history name. Private sessions and disabled history
+skip the hook. Fish's `history clear-session` uses the last merge as its
+session boundary.
+
+On Fish 4.1 and later, the first prompt and every 128 prompts thereafter check
+`${XDG_DATA_HOME:-$HOME/.local/share}/fish/fish_history`. At 90,000 entries, the
+check keeps the newest 10,000 in the active file and saves the rest in a private
+`fish_history.d/history-*.fish` archive. The archive is written before replacing
+the active file, under Fish's directory lock. Archives stay on disk until you
+remove them. Fish still applies its own rules for repeated commands, and active
+history searches only read the active file. You can run `shell-history.py archive-fish`
+for a manual check. Fish archive and import writes need Python 3 and a local
+filesystem where Fish takes the lock.
+
+Run either command from Bash or Fish to import saved entries when needed.
+
+```bash
+shell-history.py bash-to-fish
+shell-history.py fish-to-bash
+```
+
+The defaults are `$HISTFILE` if exported, otherwise `~/.histfile`, and Fish's
+`fish_history` file. Use `--bash-file` or `--fish-file` to select a specific
+file, including an archive, or use an exported `fish_history` to select a
+named Fish history. Imports add commands missing from the destination and
+its archives. They keep timestamps and multiline commands when the destination
+can represent them. Entries without a known date get an epoch marker. The
+script reports skipped entries, such as Fish commands containing a line that
+Bash would parse as a timestamp. Imports into a live file coordinate with the
+dotfiles Bash history hook and Fish 4.1 or later. Close other writers when
+importing into a live file used by an older or unconfigured shell.
+
 ### Restart after a host reboot
 
 For a container previously created with `docker compose up`, run this one-liner

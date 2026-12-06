@@ -40,7 +40,7 @@ def prepare_home(home, integration):
     )
 
 
-def open_shell(home, name, integration, login=False):
+def open_shell(home, name, integration, login=False, private=False):
     environment = {
         'HOME': str(home),
         'PATH': os.environ['PATH'] if integration else '/usr/bin:/bin',
@@ -70,6 +70,8 @@ def open_shell(home, name, integration, login=False):
     ]
     if login:
         arguments.append('--login')
+    if private:
+        arguments.append('--private')
     return Shell(
         home, name, executable=fish, arguments=arguments,
         environment=environment, prompt=f'__FISH_PTY_{name}__ '.encode(),
@@ -221,6 +223,44 @@ def check_history_and_suggestions(home, integration):
     print('Fish PTY: persistent history and accepted autosuggestions passed')
 
 
+def check_shared_history(home, integration):
+    prepare_home(home, integration)
+    with open_shell(home, 'reader', integration) as reader, open_shell(home, 'writer', integration) as writer:
+        reader.command('source "$HOME/.config/fish/config.fish"')
+        wait_for_history_timestamp()
+        writer.send(b'echo dotfiles-peer-history\r')
+        writer.expect(b'\ndotfiles-peer-history\n')
+        writer.expect(writer.prompt)
+        reader.send(b'false\r')
+        reader.expect(reader.prompt)
+        result = reader.command('printf "prompt-status=%s\\n" $status; '
+                                'builtin history search --exact "echo dotfiles-peer-history"')
+        assert b'\nprompt-status=1\necho dotfiles-peer-history\n' in result, result
+    with open_shell(home, 'private', integration, private=True) as private:
+        result = private.command('echo dotfiles-private-history')
+        assert b'\ndotfiles-private-history\n' in result, result
+        assert b'private mode' not in private.transcript, private.transcript
+    history = (home / '.local/share/fish/fish_history').read_bytes()
+    assert b'dotfiles-private-history' not in history
+    print('Fish PTY: open sessions merge at each prompt and private history stays private')
+
+
+def check_history_archive(home, integration):
+    prepare_home(home, integration)
+    (home / '.extras.fish').write_text('set -g fish_history named\n')
+    history = home / '.local/share/fish/named_history'
+    history.parent.mkdir(parents=True)
+    records = [b'- cmd: echo entry-%d\n  when: 1700000000\n' % index for index in range(90_000)]
+    history.write_bytes(b''.join(records))
+    with open_shell(home, 'archive', integration) as shell:
+        assert history.read_bytes() == b''.join(records[80_000:])
+        archive, = Path(f'{history}.d').glob('history-*.fish')
+        assert archive.read_bytes() == b''.join(records[:80_000])
+        result = shell.command('builtin history search --exact "echo entry-89999"')
+        assert b'\necho entry-89999\n' in result, result
+    print('Fish PTY: first prompt archives the active named history')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--integration', action='store_true')
@@ -234,4 +274,6 @@ if __name__ == '__main__':
         check_startup_and_helpers(root / 'startup home', args.integration)
         check_keyboard_and_reload(root / 'keyboard home', args.integration)
         check_history_and_suggestions(root / 'history home', args.integration)
+        check_shared_history(root / 'shared history home', args.integration)
+        check_history_archive(root / 'archive home', args.integration)
     print('Fish PTY tests passed')

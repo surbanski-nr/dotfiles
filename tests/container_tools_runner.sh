@@ -77,6 +77,7 @@ health_stage 'Docker daemon access' timeout --kill-after=5s 30s \
 health_stage 'Bash history' timeout --kill-after=5s 180s bash tests/bash_history_test.sh
 health_stage 'Fish terminal fixtures' timeout --kill-after=5s 120s python3 tests/fish_pty_test.py
 health_stage 'Fish terminal integrations' timeout --kill-after=5s 120s python3 tests/fish_pty_test.py --integration
+health_stage 'Fish and Bash history import' timeout --kill-after=5s 30s python3 tests/shell_history_test.py
 
 for tool in rg fzf zoxide uv terraform kubectx kubens yq task; do
   # shellcheck disable=SC1090

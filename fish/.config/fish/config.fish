@@ -265,3 +265,26 @@ bind ctrl-l 'command clear; commandline -f repaint'
 if test -r "$HOME/.extras.fish"
     source "$HOME/.extras.fish"
 end
+
+function __dotfiles_fish_history --on-event fish_prompt
+    set -q fish_private_mode; and return
+    set -l history_name fish
+    if set -q fish_history
+        set history_name "$fish_history"
+    end
+    test -n "$history_name"; or return
+
+    if not set -q __dotfiles_history_prompts; or test "$__dotfiles_history_prompts" -ge 128
+        set -g __dotfiles_history_prompts 0
+        # Older Fish versions do not use the same history lock.
+        if not string match -qr '^(4\.0|[0-3]\.[0-9]+)\.' -- "$version"
+            fish_history="$history_name" command timeout --kill-after=2s 20s \
+                "$DOTFILES/scripts/shell-history.py" archive-fish
+            if contains -- $status 124 137
+                printf 'dotfiles: Fish history archive check timed out\n' >&2
+            end
+        end
+    end
+    set -g __dotfiles_history_prompts (math "$__dotfiles_history_prompts + 1")
+    builtin history merge
+end

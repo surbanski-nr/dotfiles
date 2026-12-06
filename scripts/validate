@@ -186,6 +186,7 @@ validate_fish() {
   require_command python3
   check_shell_syntax fish fish/.config/fish/config.fish
   run_test 120s python3 tests/fish_pty_test.py
+  run_test 30s python3 tests/shell_history_test.py
 }
 
 validate_scripts() {
@@ -292,7 +293,7 @@ validate_scripts() {
 
   while IFS= read -r -d '' file; do
     files+=("$file")
-  done < <(find scripts -maxdepth 1 -type f -print0 | sort -z)
+  done < <(find scripts -maxdepth 1 -type f ! -name '*.py' -print0 | sort -z)
   while IFS= read -r -d '' file; do
     files+=("$file")
   done < <(find tests/dotfiles_release tests/setup_tools tests/tools -type f -name '*.sh' -print0 | sort -z)
