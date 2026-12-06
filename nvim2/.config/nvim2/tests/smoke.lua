@@ -2,11 +2,20 @@ local profile = dofile(vim.fn.stdpath 'config' .. '/tests/profile.lua')
 
 local function run()
   require('custom.checks').assert_all { tools = vim.env.NVIM2_CHECK_TOOLS ~= '0' }
-  assert(require('mason.settings').current.max_concurrent_installers == 1, 'Mason installers are not serialized')
-  assert(
-    require('mason.settings').current.registry_cache.refresh == (vim.env.DOTFILES_OFFLINE_RELEASE_ROOT == nil),
-    'Mason registry refresh does not match the connected/offline context'
-  )
+  local lsp = require 'custom.lsp'
+  if lsp.uses_mise then
+    assert(vim.fn.exists ':Mason' == 0 and vim.fn.exists ':Nvim2ToolsInstallSync' == 0, 'Mason commands are active')
+    for _, spec in ipairs(lsp.mason_plugins) do
+      assert(#vim.api.nvim_get_runtime_file('pack/*/opt/' .. spec.name, true) == 0, 'Mason plugin is installed: ' .. spec.name)
+    end
+    assert(not package.loaded['mason-registry'], 'Mason registry loaded during startup or health checks')
+  else
+    assert(require('mason.settings').current.max_concurrent_installers == 1, 'Mason installers are not serialized')
+    assert(
+      require('mason.settings').current.registry_cache.refresh == (vim.env.DOTFILES_OFFLINE_RELEASE_ROOT == nil),
+      'Mason registry refresh does not match the connected/offline context'
+    )
+  end
   vim.lsp.enable('markdown_oxide', false)
   dofile(vim.fs.joinpath(vim.fn.stdpath 'config', 'tests', 'telescope_query.lua'))()
 
@@ -589,14 +598,17 @@ local function run()
   vim.cmd.bwipeout { bang = true }
 
   local eslint_root = vim.fn.tempname()
-  vim.fn.mkdir(eslint_root, 'p')
-  vim.fn.writefile({ "export default [{ files: ['**/*.ts'], rules: { 'no-unused-vars': 'error' } }];" }, vim.fs.joinpath(eslint_root, 'eslint.config.mjs'))
+  local eslint_project = vim.fs.joinpath(eslint_root, 'web')
+  vim.fn.mkdir(eslint_project, 'p')
+  vim.fn.writefile({ "export default [{ files: ['**/*.ts'], rules: { 'no-unused-vars': 'error' } }];" }, vim.fs.joinpath(eslint_project, 'eslint.config.mjs'))
   vim.fn.writefile({ '{}' }, vim.fs.joinpath(eslint_root, 'package-lock.json'))
   vim.fn.writefile({ '{ "compilerOptions": { "strict": true } }' }, vim.fs.joinpath(eslint_root, 'tsconfig.json'))
   vim.cmd.enew()
-  vim.api.nvim_buf_set_name(0, vim.fs.joinpath(eslint_root, 'sample.ts'))
+  vim.api.nvim_buf_set_name(0, vim.fs.joinpath(eslint_project, 'sample.ts'))
   vim.bo.filetype = 'typescript'
-  vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'const unused={answer:42};' })
+  local typescript = { 'const unused={answer:42};' }
+  if lsp.uses_mise then vim.list_extend(typescript, { 'let count = 1;', 'count = "string";' }) end
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, typescript)
   if profile.server 'ts_ls' and vim.env.NVIM2_CHECK_TOOLS ~= '0' then
     -- Cold server and linter startup can exceed five seconds on a small VM.
     assert(
@@ -606,6 +618,14 @@ local function run()
       'TypeScript Language Server did not attach to a TypeScript project'
     )
     assert(vim.api.nvim_buf_get_commands(0, {}).LspTypescriptSourceAction, 'TypeScript source-action command is unavailable')
+    if lsp.uses_mise then
+      assert(
+        vim.wait(15000, function()
+          return vim.iter(vim.diagnostic.get(0)):any(function(item) return tostring(item.code) == '2322' end)
+        end),
+        'TypeScript did not report a type mismatch without project dependencies'
+      )
+    end
   end
   if profile.formatter 'prettier' and vim.env.NVIM2_CHECK_TOOLS ~= '0' then
     vim.cmd 'FormatEnable!'
@@ -613,14 +633,27 @@ local function run()
     assert(vim.api.nvim_get_current_line() == 'const unused = { answer: 42 };', 'Prettier did not format TypeScript')
   end
   vim.api.nvim_exec_autocmds('BufWritePost', { buffer = 0 })
-  local eslint_namespace = require('lint').get_namespace 'eslint_d'
-  if profile.linter 'eslint_d' and vim.env.NVIM2_CHECK_TOOLS ~= '0' then
-    assert(
-      vim.wait(30000, function()
-        return vim.iter(vim.diagnostic.get(0, { namespace = eslint_namespace })):any(function(diagnostic) return diagnostic.code == 'no-unused-vars' end)
-      end),
-      'eslint_d did not diagnose an unused TypeScript variable in a configured project'
-    )
+  local eslint = lsp.eslint_linter
+  local eslint_namespace = require('lint').get_namespace(eslint)
+  if profile.linter(eslint) and vim.env.NVIM2_CHECK_TOOLS ~= '0' then
+    local function unused_variable()
+      return vim.iter(vim.diagnostic.get(0, { namespace = eslint_namespace })):any(function(diagnostic) return diagnostic.code == 'no-unused-vars' end)
+    end
+    assert(vim.wait(30000, unused_variable), eslint .. ' did not diagnose an unused TypeScript variable in a configured project')
+    if eslint == 'eslint' then
+      local local_bin = vim.fs.joinpath(eslint_root, 'node_modules', '.bin')
+      local local_eslint = vim.fs.joinpath(local_bin, 'eslint')
+      local invoked = vim.fs.joinpath(eslint_root, 'local-eslint-invoked')
+      vim.fn.mkdir(local_bin, 'p')
+      vim.fn.writefile(
+        { '#!/bin/sh', 'touch ' .. vim.fn.shellescape(invoked), 'exec ' .. vim.fn.shellescape(vim.fn.exepath 'eslint') .. ' "$@"' },
+        local_eslint
+      )
+      assert(vim.fn.setfperm(local_eslint, 'rwxr-xr-x') == 1)
+      vim.diagnostic.reset(eslint_namespace, 0)
+      vim.api.nvim_exec_autocmds('BufWritePost', { buffer = 0 })
+      assert(vim.wait(30000, unused_variable) and vim.uv.fs_stat(invoked), 'Neovim did not use the project-local ESLint')
+    end
     if vim.env.DOTFILES_OFFLINE_RELEASE_ROOT then
       local daemon_state =
         vim.fs.joinpath(vim.fn.stdpath 'data', 'mason', 'packages', 'eslint_d', 'node_modules', 'eslint_d', 'node_modules', 'eslint', '.eslint_d')

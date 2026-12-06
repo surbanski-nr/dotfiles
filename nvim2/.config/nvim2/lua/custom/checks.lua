@@ -78,6 +78,11 @@ end
 
 local function check_plugin_lock()
   local locked = read_plugin_lock()
+  if require('custom.lsp').uses_mise then
+    for _, spec in ipairs(require('custom.lsp').mason_plugins) do
+      assert(not locked[spec.name], 'Mason plugin is locked in the mise profile: ' .. spec.name)
+    end
+  end
   local declared = {}
 
   for _, plugin in ipairs(vim.pack.get(nil, { info = false })) do
@@ -165,15 +170,17 @@ local function check_mason_tools()
 end
 
 local function check_tool_probes()
-  local mason_bin = vim.fs.joinpath(vim.fn.stdpath 'data', 'mason', 'bin')
-  local probes = require('custom.lsp').probes()
+  local lsp = require 'custom.lsp'
+  local mason_bin = not lsp.uses_mise and vim.fs.joinpath(vim.fn.stdpath 'data', 'mason', 'bin')
+  local provider = lsp.uses_mise and 'mise' or 'Mason'
+  local probes = lsp.probes()
   for _, probe in ipairs(probes) do
-    local executable = vim.fs.joinpath(mason_bin, probe[1])
+    local executable = mason_bin and vim.fs.joinpath(mason_bin, probe[1]) or probe[1]
     local command = vim.list_extend({ executable }, vim.list_slice(probe, 2))
     if probe[1] == 'dlv' or probe[1] == 'gopls' or probe[1] == 'golangci-lint' then command = require('custom.go').command(unpack(command)) end
-    run_command(command, ('Mason executable probe %s'):format(table.concat(probe, ' ')))
+    run_command(command, ('%s executable probe %s'):format(provider, table.concat(probe, ' ')))
   end
-  return ('%d Mason executables started successfully'):format(#probes)
+  return ('%d %s executable probes passed'):format(#probes, provider)
 end
 
 local function check_treesitter_parsers()
@@ -184,7 +191,9 @@ local function check_treesitter_parsers()
     assert(type(parser) == 'string' and parser ~= '', 'Treesitter parser declaration has an invalid name')
     assert(not expected[parser], ('duplicate Treesitter parser declaration: %s'):format(parser))
     expected[parser] = true
-    assert(vim.tbl_contains(installed, parser), ('Treesitter parser is missing: %s; run :Nvim2ToolsInstallSync'):format(parser))
+    assert(vim.tbl_contains(installed, parser), ('Treesitter parser is missing: %s; run :Nvim2ParsersInstallSync'):format(parser))
+    local loaded, err = vim.treesitter.language.add(parser)
+    assert(loaded, err)
   end
   local extra = vim.iter(installed):filter(function(parser) return not expected[parser] end):totable()
   table.sort(extra)
@@ -204,7 +213,8 @@ function M.run(opts)
     assert(#vim.api.nvim_get_autocmds { event = 'PackChanged' } == 0, 'PackChanged autocmds are prohibited by this profile')
     return 'no PackChanged autocmds'
   end)
-  add_check(results, 'Tool declarations', check_tool_declarations)
+  local uses_mise = require('custom.lsp').uses_mise
+  if not uses_mise then add_check(results, 'Tool declarations', check_tool_declarations) end
   if opts.tools ~= false then
     add_check(results, 'Feature dependencies', require('custom.tools').check_configuration)
     local requirements = {}
@@ -225,8 +235,8 @@ function M.run(opts)
         return version
       end)
     end
-    add_check(results, 'Mason tools', check_mason_tools)
-    add_check(results, 'Mason executable probes', check_tool_probes)
+    if not uses_mise then add_check(results, 'Mason tools', check_mason_tools) end
+    add_check(results, uses_mise and 'mise executable probes' or 'Mason executable probes', check_tool_probes)
     add_check(results, 'Treesitter parsers', check_treesitter_parsers)
   end
   return results

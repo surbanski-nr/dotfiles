@@ -58,27 +58,19 @@ function M.attach_folds(buf)
 end
 
 local function maintain_parsers()
+  if #M.parsers == 0 then return end
+  assert(vim.fn.executable 'tree-sitter' == 1, 'Treesitter parser installation requires tree-sitter on PATH')
   local treesitter = require 'nvim-treesitter'
   treesitter.install(M.parsers):wait(300000)
   treesitter.update(M.parsers):wait(300000)
+  local installed = treesitter.get_installed 'parsers'
+  for _, parser in ipairs(M.parsers) do
+    assert(vim.tbl_contains(installed, parser), 'Treesitter parser installation failed: ' .. parser)
+  end
 end
 
-function M.setup_tools_command()
-  vim.api.nvim_create_user_command('Nvim2ToolsInstallSync', function()
-    require('custom.tools').check_configuration()
-    if #require('custom.lsp').tools > 0 then
-      local npm_audit = vim.env.NPM_CONFIG_AUDIT
-      -- npm can idle until its network timeout after Mason finishes downloads.
-      vim.env.NPM_CONFIG_AUDIT = 'false'
-      local ok, err = pcall(vim.cmd, 'MasonToolsInstallSync')
-      vim.env.NPM_CONFIG_AUDIT = npm_audit
-      if not ok then error(err) end
-    end
-
-    if #M.parsers == 0 then return end
-    if vim.fn.executable 'tree-sitter' ~= 1 then error 'Mason did not install tree-sitter-cli' end
-    maintain_parsers()
-  end, { desc = 'Install Mason tools and Treesitter parsers synchronously' })
+function M.setup_parser_command()
+  vim.api.nvim_create_user_command('Nvim2ParsersInstallSync', maintain_parsers, { desc = 'Install Treesitter parsers synchronously' })
 end
 
 return M

@@ -78,19 +78,32 @@ end
 function M.setup_python()
   local dap = require 'dap'
   local python = require 'dap-python'
-  local adapter_python = vim.fs.joinpath(packages, 'debugpy', 'venv', 'bin', 'python')
-  python.setup(adapter_python, { include_configs = false })
+  local adapter = vim.fs.joinpath(packages, 'debugpy', 'venv', 'bin', 'python')
+  local command = adapter
+  local args = { '-I', '-B', '-X', 'frozen_modules=off', '-m', 'debugpy.adapter' }
+  local missing = 'debugpy is missing; run :Nvim2ToolsInstallSync'
+  if require('custom.lsp').uses_mise then
+    adapter = 'debugpy-adapter'
+    command = '/usr/bin/env'
+    -- The entry point has no interpreter flags, so isolate it through the environment.
+    args = { '-u', 'PYTHONPATH', '-u', 'PYTHONHOME', '-u', 'PYTHONUSERBASE', 'PYTHONNOUSERSITE=1', 'PYTHONSAFEPATH=1', adapter }
+    missing = 'debugpy-adapter is missing from PATH'
+  end
+  python.setup(adapter, { include_configs = false })
   python.resolve_python = M.python
   local python_adapter = dap.adapters.python
   dap.adapters.python = function(callback, config)
     if config.request ~= 'attach' then
-      executable(adapter_python, 'debugpy; run :Nvim2ToolsInstallSync')
+      assert(vim.fn.executable(adapter) == 1, missing)
       -- dap-python otherwise resolves .env from Neovim's cwd, not the launch cwd.
       config.envFile = config.envFile or vim.fs.joinpath(config.cwd or M.root(), '.env')
     end
-    python_adapter(function(adapter)
-      if adapter.type == 'executable' then adapter.args = { '-I', '-B', '-X', 'frozen_modules=off', '-m', 'debugpy.adapter' } end
-      callback(adapter)
+    python_adapter(function(resolved)
+      if resolved.type == 'executable' then
+        resolved.command = command
+        resolved.args = vim.list_slice(args)
+      end
+      callback(resolved)
     end, config)
   end
   dap.adapters.debugpy = dap.adapters.python

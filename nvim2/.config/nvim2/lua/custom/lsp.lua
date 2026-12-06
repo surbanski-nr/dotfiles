@@ -1,6 +1,14 @@
 local M = {}
 local mason_root = vim.fn.stdpath 'data' .. '/mason'
 
+M.uses_mise = vim.env.NVIM2_TOOL_PROVIDER == 'mise'
+M.eslint_linter = M.uses_mise and 'eslint' or 'eslint_d'
+M.mason_plugins = {
+  { name = 'mason.nvim', src = 'https://github.com/mason-org/mason.nvim' },
+  { name = 'mason-lspconfig.nvim', src = 'https://github.com/mason-org/mason-lspconfig.nvim' },
+  { name = 'mason-tool-installer.nvim', src = 'https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim' },
+}
+
 M.mason = {
   -- CSS, HTML and JSON otherwise install the same npm package concurrently.
   max_concurrent_installers = 1,
@@ -11,12 +19,7 @@ M.mason = {
 
 ---@type table<string, vim.lsp.Config>
 M.servers = {
-  ansiblels = {
-    -- Mason keeps Ansible CLI inside ansible-lint's virtual environment.
-    cmd_env = {
-      PATH = table.concat({ vim.env.PATH or '/usr/bin:/bin', mason_root .. '/bin', mason_root .. '/packages/ansible-lint/venv/bin' }, ':'),
-    },
-  },
+  ansiblels = {},
   bashls = {},
   cssls = {},
   docker_language_server = {},
@@ -71,6 +74,31 @@ M.servers = {
   },
 }
 
+if M.uses_mise then
+  M.servers.lua_ls.cmd = {
+    'lua-language-server',
+    '--logpath=' .. vim.fs.joinpath(vim.fn.stdpath 'state', 'lua-language-server'),
+    '--metapath=' .. vim.fs.joinpath(vim.fn.stdpath 'cache', 'lua-language-server'),
+  }
+  M.servers.ts_ls.before_init = function(params, config)
+    local options = params.initializationOptions or {}
+    options.tsserver = options.tsserver or {}
+    if options.tsserver.fallbackPath then return end
+
+    local result = vim.system({ 'mise', 'where', 'npm:typescript' }, { cwd = config.root_dir, text = true, timeout = 5000 }):wait()
+    assert(result.code == 0, 'Could not locate TypeScript from mise: ' .. vim.trim(result.stderr or ''))
+    local tsserver = vim.fs.joinpath(vim.trim(result.stdout), 'node_modules', 'typescript', 'lib', 'tsserver.js')
+    assert(vim.uv.fs_stat(tsserver), 'Could not find tsserver.js in the mise TypeScript installation: ' .. tsserver)
+    options.tsserver.fallbackPath = tsserver
+    params.initializationOptions = options
+  end
+else
+  -- Mason keeps Ansible CLI inside ansible-lint's virtual environment.
+  M.servers.ansiblels.cmd_env = {
+    PATH = table.concat({ vim.env.PATH or '/usr/bin:/bin', mason_root .. '/bin', mason_root .. '/packages/ansible-lint/venv/bin' }, ':'),
+  }
+end
+
 M.tools = {
   { 'actionlint', version = 'v1.7.10' },
   { 'ansible-language-server', version = '1.2.3' },
@@ -114,7 +142,7 @@ M.tool_probes = {
   ['debugpy'] = { { 'debugpy', '--version' }, { 'debugpy-adapter', '--help' } },
   ['delve'] = { { 'dlv', 'version' } },
   ['docker-language-server'] = { { 'docker-language-server', '--version' } },
-  ['eslint_d'] = { { 'eslint_d', '--version' } },
+  ['eslint_d'] = { { M.eslint_linter, '--version' } },
   ['golangci-lint'] = { { 'golangci-lint', 'version' } },
   ['gopls'] = { { 'gopls', 'version' } },
   ['hadolint'] = { { 'hadolint', '--version' } },
@@ -152,12 +180,27 @@ function M.python_inventory(packages_root)
   return inventory
 end
 
-function M.setup_tools()
+function M.setup_mason()
+  vim.pack.add(M.mason_plugins)
+  require('mason').setup(M.mason)
+  require('mason-lspconfig').setup { automatic_enable = false }
   require('mason-tool-installer').setup {
     ensure_installed = vim.deepcopy(M.tools),
     auto_update = false,
     run_on_start = false,
   }
+  vim.api.nvim_create_user_command('Nvim2ToolsInstallSync', function()
+    require('custom.tools').check_configuration()
+    if #M.tools > 0 then
+      local npm_audit = vim.env.NPM_CONFIG_AUDIT
+      -- npm can idle until its network timeout after Mason finishes downloads.
+      vim.env.NPM_CONFIG_AUDIT = 'false'
+      local ok, err = pcall(vim.cmd, 'MasonToolsInstallSync')
+      vim.env.NPM_CONFIG_AUDIT = npm_audit
+      if not ok then error(err) end
+    end
+    vim.cmd.Nvim2ParsersInstallSync()
+  end, { desc = 'Install Mason tools and Treesitter parsers synchronously' })
 end
 
 function M.restore_path()
@@ -173,7 +216,8 @@ function M.restore_path()
   if venv then paths[#paths + 1] = venv end
   if vim.env.DOTFILES_IGNORE_USER_BIN ~= '1' and directory(user_bin) then paths[#paths + 1] = user_bin end
   for _, entry in ipairs(vim.split(vim.env.PATH or '', ':', { plain = true, trimempty = true })) do
-    if entry ~= user_bin and entry ~= venv then paths[#paths + 1] = entry end
+    local mason = M.uses_mise and (entry:match '/mason/bin/*$' or entry:match '/mason/packages/ansible%-lint/venv/bin/*$')
+    if entry ~= user_bin and entry ~= venv and not mason then paths[#paths + 1] = entry end
   end
   vim.env.PATH = table.concat(paths, ':')
 end

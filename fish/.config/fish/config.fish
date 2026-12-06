@@ -41,7 +41,17 @@ set -l preferred_paths "$release_store/current/bin" "$HOME/.asdf/shims" \
 if test -n "$MISE_SYSTEM_DATA_DIR"
     set -a preferred_paths "$MISE_SYSTEM_DATA_DIR/shims"
 end
-set -a preferred_paths "$HOME/.local/share/nvim2/mason/bin"
+if test "$NVIM2_TOOL_PROVIDER" = mise
+    set -l clean_path
+    for entry in $PATH
+        if not string match -rq '/mason/(bin|packages/ansible-lint/venv/bin)/*$' -- "$entry"
+            set -a clean_path "$entry"
+        end
+    end
+    set -gx PATH $clean_path
+else
+    set -a preferred_paths "$HOME/.local/share/nvim2/mason/bin"
+end
 if test "$DOTFILES_IGNORE_USER_BIN" = 1
     set -l user_bin (contains --index -- "$HOME/bin" $PATH)
     if set -q user_bin[1]

@@ -658,23 +658,9 @@ do
   local custom_lsp = require 'custom.lsp'
   local servers = custom_lsp.servers
 
-  vim.pack.add {
-    gh 'neovim/nvim-lspconfig',
-    gh 'mason-org/mason.nvim',
-    gh 'mason-org/mason-lspconfig.nvim',
-    gh 'WhoIsSethDaniel/mason-tool-installer.nvim',
-  }
-
-  -- Configure Mason; installation is explicit through :Nvim2ToolsInstallSync.
-  require('mason').setup(custom_lsp.mason)
+  vim.pack.add { gh 'neovim/nvim-lspconfig' }
+  if not custom_lsp.uses_mise then custom_lsp.setup_mason() end
   custom_lsp.restore_path()
-
-  -- Translates between nvim-lspconfig server names and mason.nvim package names (e.g. lua_ls <-> lua-language-server)
-  require('mason-lspconfig').setup {
-    automatic_enable = false, -- Change this to true if you want to automatically enable servers that are installed manually (e.g. via :Mason / :MasonInstall)
-  }
-
-  custom_lsp.setup_tools()
   require('custom.go').setup_lsp()
 
   for name, server in pairs(servers) do
@@ -789,7 +775,7 @@ do
 
   local custom_treesitter = require 'custom.treesitter'
   local parsers = custom_treesitter.parsers
-  custom_treesitter.setup_tools_command()
+  custom_treesitter.setup_parser_command()
 
   ---@param buf integer
   ---@param language string

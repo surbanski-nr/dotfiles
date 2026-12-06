@@ -132,7 +132,7 @@ tasks:
           --mount "type=bind,source=$PWD,target=/config" \
           dotfiles:mise \
           bash -ec '
-            mise install uv python
+            mise install uv python node go
             mise lock \
               --global \
               --platform linux-x64
@@ -280,10 +280,11 @@ tasks:
           --no-cache
       - |
         # Cover existing GIDs and the Bash fallback before the full tool checks.
+        set -e
         for runtime in 1000:/usr/bin/fish 0:/usr/bin/fish 1001:/bin/bash 0:/bin/bash; do
           runtime_id=${runtime%%:*}
           login_shell=${runtime#*:}
-          timeout --foreground --kill-after=5s 30s \
+          timeout --foreground --kill-after=5s 90s \
             docker compose --file compose.test.yaml run \
               --rm \
               --no-deps \
@@ -302,7 +303,7 @@ tasks:
           --no-build \
           --pull never \
           --wait \
-          --wait-timeout 30
+          --wait-timeout 90
       - |
         docker compose --file compose.test.yaml exec -T --user devcontainer dev \
           timeout --kill-after=10s 1800s \

@@ -98,6 +98,20 @@ url = "https://github.com/cli/cli/releases/download/v2.104.0/gh_2.104.0_linux_am
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/740718892"
 provenance = "github-attestations"
 
+[[tools."github:Feel-ix-343/markdown-oxide"]]
+version = "0.25.12"
+backend = "github:Feel-ix-343/markdown-oxide"
+specifiers = ["0.25.12"]
+
+[tools."github:Feel-ix-343/markdown-oxide".options]
+asset_pattern = "markdown-oxide-*-x86_64-unknown-linux-gnu.tar.gz"
+
+[tools."github:Feel-ix-343/markdown-oxide"."platforms.linux-x64"]
+checksum = "sha256:ad4248cf5d3f0e9d9f120b579501c45dad9c46bfcb4ddec36d2cb85d68a58828"
+checksum_source = "mise-versions"
+url = "https://github.com/Feel-ix-343/markdown-oxide/releases/download/v0.25.12/markdown-oxide-v0.25.12-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/Feel-ix-343/markdown-oxide/releases/assets/460775096"
+
 [[tools."github:cloudnative-pg/cloudnative-pg"]]
 version = "1.30.2"
 backend = "github:cloudnative-pg/cloudnative-pg"
@@ -112,6 +126,20 @@ checksum_source = "mise-versions"
 url = "https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.30.2/kubectl-cnpg_1.30.2_linux_x86_64.tar.gz"
 url_api = "https://api.github.com/repos/cloudnative-pg/cloudnative-pg/releases/assets/758814501"
 
+[[tools."github:docker/docker-language-server"]]
+version = "0.20.1"
+backend = "github:docker/docker-language-server"
+specifiers = ["0.20.1"]
+
+[tools."github:docker/docker-language-server".options]
+asset_pattern = "docker-language-server-linux-amd64-v*"
+
+[tools."github:docker/docker-language-server"."platforms.linux-x64"]
+checksum = "sha256:01907aa5b0eae11e44cffea0a993d08aa155542a9af570295dd1dff39e67692a"
+checksum_source = "mise-versions"
+url = "https://github.com/docker/docker-language-server/releases/download/v0.20.1/docker-language-server-linux-amd64-v0.20.1"
+url_api = "https://api.github.com/repos/docker/docker-language-server/releases/assets/304258571"
+
 [[tools.go]]
 version = "1.27.2"
 backend = "core:go"
@@ -121,6 +149,43 @@ specifiers = ["1.27.2"]
 checksum = "sha256:ecbadb99091a3f46e31f5f934b068b1864eafa7995211b39eaddf76996045fe5"
 url = "https://dl.google.com/go/go1.27.2.linux-amd64.tar.gz"
 
+[[tools."go:github.com/go-delve/delve/cmd/dlv"]]
+version = "1.27.2"
+backend = "go:github.com/go-delve/delve/cmd/dlv"
+specifiers = ["1.27.2"]
+
+[[tools."go:golang.org/x/tools/cmd/goimports"]]
+version = "0.51.0"
+backend = "go:golang.org/x/tools/cmd/goimports"
+specifiers = ["0.51.0"]
+
+[[tools."go:golang.org/x/tools/gopls"]]
+version = "0.23.0"
+backend = "go:golang.org/x/tools/gopls"
+specifiers = ["0.23.0"]
+
+[[tools.golangci-lint]]
+version = "2.14.0"
+backend = "aqua:golangci/golangci-lint"
+specifiers = ["2.14.0"]
+
+[tools.golangci-lint."platforms.linux-x64"]
+checksum = "sha256:ab90aeb7b066f92a33415b638a50fe5344bbb75a0d32ad30cc248d88f81032ab"
+url = "https://github.com/golangci/golangci-lint/releases/download/v2.14.0/golangci-lint-2.14.0-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/golangci/golangci-lint/releases/assets/585813815"
+provenance = "github-attestations"
+
+[[tools.hadolint]]
+version = "2.15.1"
+backend = "aqua:hadolint/hadolint"
+specifiers = ["2.15.1"]
+
+[tools.hadolint."platforms.linux-x64"]
+checksum = "sha256:c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/496546506"
+provenance = "github-attestations"
+
 [[tools.helm]]
 version = "3.21.0"
 backend = "aqua:helm/helm"
@@ -129,6 +194,17 @@ specifiers = ["3.21.0"]
 [tools.helm."platforms.linux-x64"]
 checksum = "sha256:0093eb572e3d2380f094df162ddb525e219249de88957afe24cfbb19632acd36"
 url = "https://get.helm.sh/helm-v3.21.0-linux-amd64.tar.gz"
+
+[[tools.helm-ls]]
+version = "0.5.4"
+backend = "aqua:mrjosh/helm-ls"
+specifiers = ["0.5.4"]
+
+[tools.helm-ls."platforms.linux-x64"]
+checksum = "sha256:5d857ba25c461d3218bb98d9e98cb61bc948bfa92b124667d7e6ed695fe2da5f"
+checksum_source = "mise-versions"
+url = "https://github.com/mrjosh/helm-ls/releases/download/v0.5.4/helm_ls_linux_amd64"
+url_api = "https://api.github.com/repos/mrjosh/helm-ls/releases/assets/321167516"
 
 [[tools.k9s]]
 version = "0.51.0"
@@ -223,6 +299,17 @@ url = "https://github.com/kyverno/kyverno/releases/download/v1.19.1/kyverno-cli_
 url_api = "https://api.github.com/repos/kyverno/kyverno/releases/assets/554402194"
 provenance = "cosign"
 
+[[tools.lua-language-server]]
+version = "3.17.1"
+backend = "aqua:LuaLS/lua-language-server"
+specifiers = ["3.17.1"]
+
+[tools.lua-language-server."platforms.linux-x64"]
+checksum = "sha256:248b0858a0afc8233f2535e89b648398b2202cb96cf51ce187e3263923dd0223"
+checksum_source = "mise-versions"
+url = "https://github.com/LuaLS/lua-language-server/releases/download/3.17.1/lua-language-server-3.17.1-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/LuaLS/lua-language-server/releases/assets/343155200"
+
 [[tools.minikube]]
 version = "1.39.0"
 backend = "aqua:kubernetes/minikube"
@@ -252,6 +339,60 @@ specifiers = ["22.23.2"]
 checksum = "sha256:b294a556e639d64338823920e5866c21c02741742d2e1529ee1a225c1ec9252a"
 url = "https://nodejs.org/dist/v22.23.2/node-v22.23.2-linux-x64.tar.gz"
 
+[[tools."npm:@ansible/ansible-language-server"]]
+version = "1.2.3"
+aube = { path = ".mise/locks/npm-ansible-ansible-language-server/1.2.3", digest = "sha256:b6d0fe4b279b8ec849162d3504141bcaeb80ebccf82d86c1e852123a2942ae00" }
+backend = "npm:@ansible/ansible-language-server"
+specifiers = ["1.2.3"]
+
+[[tools."npm:bash-language-server"]]
+version = "5.6.0"
+aube = { path = ".mise/locks/npm-bash-language-server/5.6.0", digest = "sha256:fbe3574835a6b61eb4392082bda72a5dec0d54c2158596fd56d73fd892beb572" }
+backend = "npm:bash-language-server"
+specifiers = ["5.6.0"]
+
+[[tools."npm:eslint"]]
+version = "10.16.0"
+aube = { path = ".mise/locks/npm-eslint/10.16.0", digest = "sha256:465432af38e3eb56db6bc4e1aa36a3b461c2a7dc8beac914c75e397a756db5b3" }
+backend = "npm:eslint"
+specifiers = ["10.16.0"]
+
+[[tools."npm:prettier"]]
+version = "3.9.6"
+aube = { path = ".mise/locks/npm-prettier/3.9.6", digest = "sha256:2713c3c98701fa080a728710d5ffc1fd688e231373b202ebfedd8997711157e5" }
+backend = "npm:prettier"
+specifiers = ["3.9.6"]
+
+[[tools."npm:pyright"]]
+version = "1.1.408"
+aube = { path = ".mise/locks/npm-pyright/1.1.408", digest = "sha256:b9bb94bf6eb5fa1b5817f533064527ae0d9d576065a3138c68127fe2986386f3" }
+backend = "npm:pyright"
+specifiers = ["1.1.408"]
+
+[[tools."npm:typescript"]]
+version = "6.0.3"
+aube = { path = ".mise/locks/npm-typescript/6.0.3", digest = "sha256:bfd4f60761264c1fe455bfca4cc3841cabe82be4d3aa7c85d578f29f6a674804" }
+backend = "npm:typescript"
+specifiers = ["6.0.3"]
+
+[[tools."npm:typescript-language-server"]]
+version = "5.3.0"
+aube = { path = ".mise/locks/npm-typescript-language-server/5.3.0", digest = "sha256:6eaabf30ca08f5112e18b0edca76cac5ebb2a8635a78ba492231848f78d57c2d" }
+backend = "npm:typescript-language-server"
+specifiers = ["5.3.0"]
+
+[[tools."npm:vscode-langservers-extracted"]]
+version = "4.10.0"
+aube = { path = ".mise/locks/npm-vscode-langservers-extracted/4.10.0", digest = "sha256:00d52201971e5f794da0cf47e0ab03b0eb42b146358be04df62de05bb0bdc2bf" }
+backend = "npm:vscode-langservers-extracted"
+specifiers = ["4.10.0"]
+
+[[tools."npm:yaml-language-server"]]
+version = "1.19.2"
+aube = { path = ".mise/locks/npm-yaml-language-server/1.19.2", digest = "sha256:79a90c21a01b6639493cfd559bef4b5f25e23f03f3f8200eee570adaf6b36066" }
+backend = "npm:yaml-language-server"
+specifiers = ["1.19.2"]
+
 [[tools.oh-my-posh]]
 version = "33.4.2"
 backend = "aqua:JanDeDobbeleer/oh-my-posh"
@@ -262,6 +403,28 @@ checksum = "sha256:87817a0cdc77ebb8d037784bc13544966e4a3010dd4f18ebf0ebcb306e284
 checksum_source = "mise-versions"
 url = "https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/v33.4.2/posh-linux-amd64"
 url_api = "https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/releases/assets/819056428"
+
+[[tools."pypi:ansible-lint"]]
+version = "26.1.1"
+backend = "pypi:ansible-lint"
+specifiers = ["26.1.1"]
+uv = { path = ".mise/locks/pypi-ansible-lint/26.1.1~1234987b", digest = "sha256:f2b60093cfe22f943d34ce07f6f27c42aa27fdc9a375fd1b8a15c4f5504d8616" }
+
+[tools."pypi:ansible-lint".options]
+expose = '["ansible-core"]'
+with = '["ansible-core==2.21.4"]'
+
+[[tools."pypi:debugpy"]]
+version = "1.8.22"
+backend = "pypi:debugpy"
+specifiers = ["1.8.22"]
+uv = { path = ".mise/locks/pypi-debugpy/1.8.22", digest = "sha256:dde64efd56b23471fa5d979a48b0401b71397120df55a7c4f9eba3ff588ef8a2" }
+
+[[tools."pypi:yamllint"]]
+version = "1.38.0"
+backend = "pypi:yamllint"
+specifiers = ["1.38.0"]
+uv = { path = ".mise/locks/pypi-yamllint/1.38.0", digest = "sha256:8f3798fc622c7d89e9a81e33ef37998201cc2e9e2f2b67bfd86e08d7f47a681e" }
 
 [[tools.python]]
 version = "3.12.12"
@@ -284,6 +447,17 @@ checksum_source = "mise-versions"
 url = "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz"
 url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/478120097"
 
+[[tools.ruff]]
+version = "0.16.1"
+backend = "aqua:astral-sh/ruff"
+specifiers = ["0.16.1"]
+
+[tools.ruff."platforms.linux-x64"]
+checksum = "sha256:7e1cc9b3da4911bb2c98c076302fd8997d822fac74dd8f1e30371701e70a4c56"
+url = "https://github.com/astral-sh/ruff/releases/download/0.16.1/ruff-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/495779135"
+provenance = "github-attestations"
+
 [[tools.shellcheck]]
 version = "0.11.0"
 backend = "aqua:koalaman/shellcheck"
@@ -294,6 +468,38 @@ checksum = "sha256:8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227
 checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/279056942"
+
+[[tools.shfmt]]
+version = "3.13.1"
+backend = "aqua:mvdan/sh"
+specifiers = ["3.13.1"]
+
+[tools.shfmt."platforms.linux-x64"]
+checksum = "sha256:fb096c5d1ac6beabbdbaa2874d025badb03ee07929f0c9ff67563ce8c75398b1"
+checksum_source = "mise-versions"
+url = "https://github.com/mvdan/sh/releases/download/v3.13.1/shfmt_v3.13.1_linux_amd64"
+url_api = "https://api.github.com/repos/mvdan/sh/releases/assets/390322866"
+
+[[tools.stylua]]
+version = "2.3.1"
+backend = "aqua:JohnnyMorganz/StyLua"
+specifiers = ["2.3.1"]
+
+[tools.stylua."platforms.linux-x64"]
+checksum = "sha256:1b3ca3f577e584e19a0ad2264a0ab87f4133818e35700a094416ca98251ffb4a"
+checksum_source = "mise-versions"
+url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v2.3.1/stylua-linux-x86_64-musl.zip"
+url_api = "https://api.github.com/repos/JohnnyMorganz/StyLua/releases/assets/311297698"
+
+[[tools.taplo]]
+version = "0.10.0"
+backend = "aqua:tamasfe/taplo"
+specifiers = ["0.10.0"]
+
+[tools.taplo."platforms.linux-x64"]
+checksum = "sha256:8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156"
+url = "https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz"
+url_api = "https://api.github.com/repos/tamasfe/taplo/releases/assets/257322600"
 
 [[tools.task]]
 version = "3.53.1"
@@ -315,6 +521,26 @@ specifiers = ["1.16.4"]
 checksum = "sha256:dc94af0eef1147718ad7c8daea792ed199e3e0492eec180d0adafa2a65a879df"
 url = "https://releases.hashicorp.com/terraform/1.16.4/terraform_1.16.4_linux_amd64.zip"
 
+[[tools.terraform-ls]]
+version = "0.38.3"
+backend = "aqua:hashicorp/terraform-ls"
+specifiers = ["0.38.3"]
+
+[tools.terraform-ls."platforms.linux-x64"]
+checksum = "sha256:42be7b55640630baaf62186349e724e59f34281db9665578a427d7692f2864d2"
+url = "https://releases.hashicorp.com/terraform-ls/0.38.3/terraform-ls_0.38.3_linux_amd64.zip"
+
+[[tools.tflint]]
+version = "0.64.0"
+backend = "aqua:terraform-linters/tflint"
+specifiers = ["0.64.0"]
+
+[tools.tflint."platforms.linux-x64"]
+checksum = "sha256:cca9d13e2e1d7a2c627af60ff899a3c9b74212899416aeb96ec764d2ef954537"
+url = "https://github.com/terraform-linters/tflint/releases/download/v0.64.0/tflint_linux_amd64.zip"
+url_api = "https://api.github.com/repos/terraform-linters/tflint/releases/assets/480528344"
+provenance = "github-attestations"
+
 [[tools.tmux]]
 version = "3.8"
 backend = "aqua:tmux/tmux-builds"
@@ -325,6 +551,17 @@ checksum = "sha256:147849ff18b62a8aa3d5d8f75dd07c3f9fdfad529f932236afdec838fc1d1
 checksum_source = "mise-versions"
 url = "https://github.com/tmux/tmux-builds/releases/download/v3.8/tmux-3.8-linux-x86_64.tar.gz"
 url_api = "https://api.github.com/repos/tmux/tmux-builds/releases/assets/721688991"
+
+[[tools.tree-sitter]]
+version = "0.26.11"
+backend = "aqua:tree-sitter/tree-sitter"
+specifiers = ["0.26.11"]
+
+[tools.tree-sitter."platforms.linux-x64"]
+checksum = "sha256:8dac3c89bb632eece700ea7a261ad963b251f2228c4aef3b58458ebea8dbe4eb"
+url = "https://github.com/tree-sitter/tree-sitter/releases/download/v0.26.11/tree-sitter-linux-x64.gz"
+url_api = "https://api.github.com/repos/tree-sitter/tree-sitter/releases/assets/474306995"
+provenance = "github-attestations"
 
 [[tools.trivy]]
 version = "0.74.0"
@@ -347,6 +584,17 @@ checksum = "sha256:23bf5552d220e0842b65c862097b2ebaeba0064b74eda5e565e77fd25969d
 url = "https://github.com/astral-sh/uv/releases/download/0.12.19/uv-x86_64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/587159011"
 provenance = "github-attestations"
+
+[[tools.yamlfmt]]
+version = "0.21.0"
+backend = "aqua:google/yamlfmt"
+specifiers = ["0.21.0"]
+
+[tools.yamlfmt."platforms.linux-x64"]
+checksum = "sha256:1f300d9257b232bb3b541d7fb1b0e6b3c121bcbab381c86cd38cb8722be8a566"
+checksum_source = "mise-versions"
+url = "https://github.com/google/yamlfmt/releases/download/v0.21.0/yamlfmt_0.21.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/google/yamlfmt/releases/assets/336650203"
 
 [[tools.yq]]
 version = "4.52.4"

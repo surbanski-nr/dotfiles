@@ -79,6 +79,8 @@ ENV LANG=C.UTF-8 \
 
 FROM mise AS tools
 
+ENV GOTOOLCHAIN=local
+
 COPY mise.toml /etc/mise/config.toml
 COPY mise.lock /etc/mise/mise.lock
 COPY .mise/locks /etc/mise/.mise/locks
@@ -91,6 +93,7 @@ RUN chmod 0644 \
         --locked \
         --jobs 4 \
     && mise reshim \
+    && mise exec -- go clean -cache -modcache \
     && rm -rf \
         /opt/mise/downloads \
         /opt/mise/cache
@@ -132,10 +135,17 @@ ENV HOME=/home/devcontainer \
     MISE_CACHE_DIR=/home/devcontainer/.cache/mise \
     MISE_STATE_DIR=/home/devcontainer/.local/state/mise \
     NVIM_APPNAME=nvim2 \
+    NVIM2_TOOL_PROVIDER=mise \
     GOTOOLCHAIN=local
 
 COPY --chown=root:dotfiles . /opt/dotfiles/
-RUN chmod -R g+rwX /opt/dotfiles \
+# vim.pack installs every locked plugin on first start.
+RUN lock=/opt/dotfiles/nvim2/.config/nvim2/nvim-pack-lock.json \
+    && jq 'del(.plugins["mason.nvim", "mason-lspconfig.nvim", "mason-tool-installer.nvim"])' \
+        "$lock" > "$lock.mise" \
+    && cat "$lock.mise" > "$lock" \
+    && rm "$lock.mise" \
+    && chmod -R g+rwX /opt/dotfiles \
     && find /opt/dotfiles -type d -exec chmod g+s {} +
 WORKDIR /opt/dotfiles
 
@@ -192,18 +202,17 @@ RUN printf 'image: installing tmux-continuum\n' \
     && find /opt/tmux/plugins/tmux-continuum -type d -exec chmod g+s {} +
 
 # Ex mode makes installation errors fail the build.
-RUN printf 'image: installing Neovim plugins, Mason tools and parsers\n' \
+RUN printf 'image: installing Neovim plugins and parsers\n' \
     && timeout --kill-after=30s 2400s \
         mise exec -- \
         nvim \
             --headless \
             -e \
-            '+Nvim2ToolsInstallSync' \
+            '+Nvim2ParsersInstallSync' \
             '+qa!' \
     && chgrp -R dotfiles /opt/nvim2 \
     && chmod -R g+rwX /opt/nvim2 \
     && find /opt/nvim2 -type d -exec chmod g+s {} + \
-    && mise exec -- go clean -cache -modcache \
     && rm -rf \
         "$HOME/.cache" \
         "$HOME/.npm" \
@@ -217,21 +226,6 @@ RUN printf 'image: installing Neovim plugins, Mason tools and parsers\n' \
     && chgrp -R dotfiles "$HOME" \
     && chmod -R g+rwX "$HOME" \
     && find "$HOME" -type d -exec chmod g+s {} +
-
-# mason exposes ansible-lint, but its Ansible LSP helpers stay inside the venv.
-# to be decided if I want to use separate ansible tools and remove ansible-lint from mason.
-RUN set -eu; \
-    if [ -d /opt/nvim2/mason/packages/ansible-lint ]; then \
-        for command_name in \
-            ansible \
-            ansible-config \
-            ansible-playbook; do \
-            test -x "/opt/nvim2/mason/packages/ansible-lint/venv/bin/$command_name"; \
-            ln -s "../packages/ansible-lint/venv/bin/$command_name" \
-                "/opt/nvim2/mason/bin/$command_name"; \
-        done; \
-    fi; \
-    printf 'image: ready\n'
 
 WORKDIR /home/devcontainer
 COPY --chmod=0755 scripts/devcontainer-entrypoint /usr/local/bin/devcontainer-entrypoint

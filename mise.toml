@@ -38,3 +38,37 @@ fzf = "0.74.4"
 go = "1.27.2"
 node = "22.23.2"
 python = "3.12.12"
+
+# Neovim tools.
+"npm:@ansible/ansible-language-server" = "1.2.3"
+"pypi:ansible-lint" = { version = "26.1.1", with = "ansible-core==2.21.4", expose = "ansible-core" }
+"npm:bash-language-server" = "5.6.0"
+"npm:vscode-langservers-extracted" = "4.10.0"
+"pypi:debugpy" = "1.8.22"
+"go:github.com/go-delve/delve/cmd/dlv" = "1.27.2"
+"github:docker/docker-language-server" = { version = "0.20.1", asset_pattern = "docker-language-server-linux-amd64-v*", rename_exe = "docker-language-server" }
+"npm:eslint" = "10.16.0"
+"go:golang.org/x/tools/cmd/goimports" = "0.51.0"
+golangci-lint = "2.14.0"
+"go:golang.org/x/tools/gopls" = "0.23.0"
+hadolint = "2.15.1"
+helm-ls = "0.5.4"
+lua-language-server = "3.17.1"
+"github:Feel-ix-343/markdown-oxide" = { version = "0.25.12", asset_pattern = "markdown-oxide-*-x86_64-unknown-linux-gnu.tar.gz" }
+"npm:prettier" = "3.9.6"
+"npm:pyright" = "1.1.408"
+ruff = "0.16.1"
+shfmt = "3.13.1"
+stylua = "2.3.1"
+taplo = "0.10.0"
+terraform-ls = "0.38.3"
+tflint = "0.64.0"
+tree-sitter = "0.26.11"
+"npm:typescript-language-server" = "5.3.0"
+"npm:typescript" = "6.0.3"
+"npm:yaml-language-server" = "1.19.2"
+yamlfmt = "0.21.0"
+"pypi:yamllint" = "1.38.0"
+
+[settings.npm]
+package_manager = "aube"

@@ -2,6 +2,7 @@ vim.pack.add { 'https://github.com/mfussenegger/nvim-lint' }
 
 local M = { workflow_linters = { 'actionlint' } }
 local lint = require 'lint'
+local eslint = require('custom.lsp').eslint_linter
 local go_lint_runs = {}
 
 local function lint_go(bufnr)
@@ -51,13 +52,6 @@ local function is_github_workflow(bufnr)
   return path:match '/%.github/workflows/[^/]+%.ya?ml$' ~= nil
 end
 
-local eslint_filetypes = {
-  javascript = true,
-  javascriptreact = true,
-  typescript = true,
-  typescriptreact = true,
-}
-
 local eslint_configs = {
   'eslint.config.js',
   'eslint.config.mjs',
@@ -73,34 +67,33 @@ local eslint_configs = {
   '.eslintrc.yml',
 }
 
-local function has_eslint_config(bufnr)
-  if not eslint_filetypes[vim.bo[bufnr].filetype] then return false end
+local function eslint_config_dir(bufnr)
   local path = vim.api.nvim_buf_get_name(bufnr)
   local start = path ~= '' and vim.fs.dirname(path) or vim.fn.getcwd()
-  if vim.fs.find(eslint_configs, { path = start, upward = true })[1] then return true end
+  local config = vim.fs.find(eslint_configs, { path = start, upward = true })[1]
+  if config then return vim.fs.dirname(config) end
 
   local directory = start
   while directory do
     local file = vim.fs.joinpath(directory, 'package.json')
     if vim.uv.fs_stat(file) then
       local ok, package = pcall(vim.json.decode, table.concat(vim.fn.readfile(file), '\n'))
-      if ok and package.eslintConfig then return true end
+      if ok and package.eslintConfig then return directory end
     end
     local parent = vim.fs.dirname(directory)
     directory = parent ~= directory and parent or nil
   end
-  return false
 end
 
 lint.linters_by_ft = {
   go = { 'golangcilint' },
   dockerfile = { 'hadolint' },
-  javascript = { 'eslint_d' },
-  javascriptreact = { 'eslint_d' },
+  javascript = { eslint },
+  javascriptreact = { eslint },
   terraform = { 'tflint' },
   ['terraform-vars'] = { 'tflint' },
-  typescript = { 'eslint_d' },
-  typescriptreact = { 'eslint_d' },
+  typescript = { eslint },
+  typescriptreact = { eslint },
   yaml = { 'yamllint' },
   ['yaml.ansible'] = { 'yamllint' },
   ['yaml.docker-compose'] = { 'yamllint' },
@@ -112,12 +105,25 @@ vim.api.nvim_create_autocmd('BufWritePost', {
   callback = function(event)
     if not vim.bo[event.buf].modifiable then return end
     vim.api.nvim_buf_call(event.buf, function()
-      if vim.bo[event.buf].filetype == 'go' and vim.tbl_contains(lint.linters_by_ft.go or {}, 'golangcilint') then
+      local filetype = vim.bo[event.buf].filetype
+      local linters = lint.linters_by_ft[filetype] or {}
+      if filetype == 'go' and vim.tbl_contains(linters, 'golangcilint') then
         lint_go(event.buf)
         return
       end
+      local eslint_cwd
+      if vim.tbl_contains(linters, eslint) then eslint_cwd = eslint_config_dir(event.buf) end
       lint.try_lint(nil, {
-        filter = function(linter) return linter.name ~= 'eslint_d' or has_eslint_config(event.buf) end,
+        filter = function(linter) return linter.name ~= eslint or eslint_cwd ~= nil end,
+        wrap_linter = eslint_cwd and function(linter)
+          if linter.name == eslint then
+            linter.cwd = eslint_cwd
+            local directory = vim.fs.dirname(vim.api.nvim_buf_get_name(event.buf)) or eslint_cwd
+            local local_bin = vim.fs.find('node_modules/.bin/' .. eslint, { path = directory, upward = true, type = 'file' })[1]
+            if local_bin and vim.fn.executable(local_bin) == 1 then linter.cmd = local_bin end
+          end
+          return linter
+        end or nil,
       })
       if is_github_workflow(event.buf) then lint.try_lint(M.workflow_linters) end
     end)

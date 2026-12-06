@@ -81,8 +81,9 @@ configuration and command lookup.
 `setup-tools` installs the Neovim executable and other CLI tools.
 `Nvim2ToolsInstallSync` separately installs the configured Mason tools
 (language servers, linters, formatters and debuggers) and Treesitter parsers.
-Offline packages and container images install these dependencies during their
-builds.
+Offline packages install these dependencies during their builds. The
+devcontainer installs the editor tools with mise and builds the Neovim
+plugins and Treesitter parsers into the image.
 
 Both flows expose tools through `~/dotfiles-releases/current/bin`.
 

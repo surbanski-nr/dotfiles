@@ -213,7 +213,7 @@ keeping its HOME, run `docker compose down`. Add `--volumes` to also remove
 that private HOME; the host bind directories remain.
 
 Fish defines its environment, PATH, command shortcuts and terminal integrations
-in Fish syntax. Its PATH puts mise shims ahead of Mason binaries. The terminal
+in Fish syntax. The devcontainer adds mise shims to PATH. The terminal
 uses native zoxide navigation, Fish history, autosuggestions, fzf bindings and
 the shared Oh My Posh theme. It inherits the SSH socket forwarded by Compose.
 Use a Bash session for the Bash host diagnostic `dotfiles-check`. Neovim shell
@@ -259,7 +259,7 @@ into the checkout's `bin/` using the Fish archive recipe in `scripts/setup-recip
 Online setup and offline releases use `tools.env`, which omits Fish.
 
 Configuration lives in `/opt/dotfiles`, bundled mise tools in `/opt/mise`, Neovim
-plugins, parsers and Mason tools in `/opt/nvim2`, and tmux plugins in
+plugins and parsers in `/opt/nvim2`, and tmux plugins in
 `/opt/tmux/plugins`. HOME contains configuration links created by `bstow`,
 plus these directory links:
 
@@ -631,9 +631,10 @@ root `mise.lock` with the Dockerfile's pinned mise. The lock task uses the
 configured user IDs for its bind mount, including UID/GID 0 for rootless Docker.
 Its temporary HOME lets signature verification cache trust roots even when
 the numeric UID has no account in the build image.
-It installs the configured uv and Python versions with `mise install uv python`,
-then runs `mise lock` in the same disposable container. This records dependency
-graphs for Python-backed tools alongside their pinned versions.
+It installs the uv, Python, Node and Go versions pinned in `mise.toml`, then
+runs `mise lock` in the same disposable container. The first step accepts a new
+pin before it has a lock entry. The lock records uv and Aube dependency graphs
+alongside the pinned Python and npm tools.
 Those generated files live under `.mise/locks` and Dockerfile copies them
 alongside `mise.lock` for installation with `--locked`. The image makes them
 readable by its runtime user because mise generates them with mode `600`.
@@ -735,8 +736,12 @@ socket. The everyday container can keep running while you test another tool vers
 Dockerfile owns installation: apt packages, mise, pinned tmux plugins,
 configuration links and Neovim dependencies. Add a new image CLI tool to
 `mise.toml` or the apt list. Neovim's LSP, formatter, linter and parser
-configuration controls its editor dependencies; Mason installs those enabled
-tools.
+configuration controls its editor dependencies. The devcontainer installs the
+CLI tools with `mise install --locked`, starts Nvim2 with
+`NVIM2_TOOL_PROVIDER=mise` and builds the parsers using
+`:Nvim2ParsersInstallSync`. The image derives its plugin lock from the shared
+lockfile by removing the Mason plugins. Connected and offline host installs
+use Mason and `:Nvim2ToolsInstallSync`.
 
 Mise installs the pinned tmux binary. Interactive Fish and Bash add the mise
 shims to `PATH`, so you can run `tmux attach` from either shell. Debian supplies
@@ -760,20 +765,22 @@ Dockerfile steps use `RUN` with `&&` and line continuations. Each tmux plugin
 has its own step. Neovim installs in headless Ex mode so installation errors
 fail the build.
 
-Mason exposes `ansible-lint`, while the `ansible-core` dependency keeps
-`ansible`, `ansible-config` and `ansible-playbook` in its venv. Offline builds
-and the image add three relative links in Mason's `bin` for those commands.
-This is the Mason package's declared interface, rather than an installation
-failure. Installing Ansible again from apt would add another version while
-`ansible-lint` would still install its own `ansible-core` dependency.
-The links expose only the Ansible helpers; adding the entire venv to global PATH
-would also expose its Python, pip and unrelated dependencies. The connected
-Ansible LSP already receives that venv in its own `cmd_env.PATH`.
+In the devcontainer, the locked uv environment for `ansible-lint` exposes
+the `ansible-core` commands on PATH. The debugger uses `debugpy-adapter`
+from mise and chooses the interpreter for the program from the project.
+The TypeScript server uses the mise TypeScript installation as a fallback
+for projects without a local TypeScript installation.
+The devcontainer runs `eslint` after save through `nvim-lint`. It prefers the
+executable in the project and falls back to the version pinned in mise.
+
+In offline builds, Mason's `bin` exposes three links for
+`ansible`, `ansible-config` and `ansible-playbook`. The connected
+Ansible LSP receives the Mason virtual environment in its `cmd_env.PATH`.
 
 `tests/container_tools_runner.sh` runs inside the image via
 `test:devcontainer`. It uses the functional cases under `tests/tools/` shared
 with `tests/offline_tools_runner.sh`, plus the full Nvim2 runner. It checks tool
-behavior, Python dependencies, Bash history, Fish PTY sessions with fixtures and
+behavior, locked mise installations, Bash history, Fish PTY sessions with fixtures and
 real image integrations, tmux configuration and plugins, and Neovim from tmux Fish.
 The test container defaults to UID/GID 1001
 to exercise a ready image with non-default host IDs. It also checks writable

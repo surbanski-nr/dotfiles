@@ -3,7 +3,7 @@ name: dotfiles-test
 
 services:
   dev:
-    image: dotfiles:local
+    image: ${DOTFILES_TEST_IMAGE:-dotfiles:local}
     pull_policy: never
     build: .
     group_add:

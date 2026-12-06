@@ -11,6 +11,19 @@ local function fails(callback, message)
   assert(not ok and tostring(detail):find(message, 1, true), 'Expected failure mentioning ' .. message .. ': ' .. tostring(detail))
 end
 
+if lsp.uses_mise then
+  tools.check_configuration()
+  conform.formatters.unavailable_fixture = { command = 'dotfiles-no-such-formatter' }
+  conform.formatters_by_ft.yaml = { 'unavailable_fixture' }
+  fails(tools.check_configuration, 'dotfiles-no-such-formatter on PATH')
+  vim.bo.filetype = 'yaml'
+  local profile = dofile(vim.fn.stdpath 'config' .. '/tests/profile.lua')
+  assert(profile.formatter 'unavailable_fixture', 'Missing executable hid an enabled formatter from functional tests')
+  io.stdout:write 'Nvim2 mise tool selection checks passed\n'
+  vim.cmd 'qa!'
+  return
+end
+
 local root = vim.fn.tempname()
 vim.fn.mkdir(root, 'p')
 local function receipt(name, source, commands)

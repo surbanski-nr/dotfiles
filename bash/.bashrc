@@ -98,6 +98,9 @@ _dotfiles_clean_path=
 for _dotfiles_path_entry in "${_dotfiles_path_entries[@]}"; do
   case $_dotfiles_path_entry in
     "$HOME/bin" | "$_dotfiles_release_store/current/bin") continue ;;
+    */mason/bin | */mason/bin/ | */mason/packages/ansible-lint/venv/bin | */mason/packages/ansible-lint/venv/bin/)
+      if [[ ${NVIM2_TOOL_PROVIDER:-} == mise ]]; then continue; fi
+      ;;
   esac
   if [[ $_dotfiles_path_entry =~ /dotfiles-[0-9a-f]{12}/(bin|dotfiles/scripts|tools/python/bin|share/nvim2/mason/bin|share/nvim2/mason/packages/ansible-lint/venv/bin)$ ]]; then
     continue
@@ -114,7 +117,9 @@ export PATH
 unset _dotfiles_path_entries _dotfiles_path_entry _dotfiles_clean_path \
   _dotfiles_previous_auto_root
 
-add_to_path "$HOME/.local/share/nvim2/mason/bin"
+if [[ ${NVIM2_TOOL_PROVIDER:-} != mise ]]; then
+  add_to_path "$HOME/.local/share/nvim2/mason/bin"
+fi
 if [[ -n ${MISE_SYSTEM_DATA_DIR:-} ]]; then
   add_to_path "$MISE_SYSTEM_DATA_DIR/shims"
 fi

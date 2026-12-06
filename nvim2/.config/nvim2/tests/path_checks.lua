@@ -12,6 +12,8 @@ for directory, output in pairs { bin = 'home-bin', ['project venv/bin'] = 'venv'
 end
 executable(root .. '/bin/unique-user-tool', 'unique')
 executable(root .. '/managed/bin/path-probe', 'managed')
+executable(root .. '/mason/bin/path-probe', 'mason')
+executable(root .. '/mason/packages/ansible-lint/venv/bin/path-probe', 'mason-ansible')
 local init = root .. '/init.lua'
 assert(vim.fn.writefile({
   'vim.opt.runtimepath:prepend(vim.env.TEST_NVIM_CONFIG)',
@@ -24,7 +26,8 @@ assert(vim.fn.writefile(
   vim.split(
     [=[
 local expected = vim.env.TEST_EXPECTED
-assert(vim.fn.exepath('path-probe') == expected, 'Mason startup demoted the selected provider')
+local lsp = require 'custom.lsp'
+assert(vim.fn.exepath('path-probe') == expected, 'startup demoted the selected provider')
 local function output(args)
   -- Pipe-based commands must not inherit the caller's controlling terminal.
   local result = vim.system(args, { text = true, detach = true }):wait(10000)
@@ -32,13 +35,14 @@ local function output(args)
   return vim.trim(result.stdout)
 end
 local selected = output { 'path-probe', '--version' }
-require('mason').setup(require('custom.lsp').mason)
-require('custom.lsp').restore_path()
-require('custom.lsp').restore_path()
+if not lsp.uses_mise then require('mason').setup(lsp.mason) end
+lsp.restore_path()
+lsp.restore_path()
 assert(vim.fn.exepath('path-probe') == expected, 'repeated setup changed selection')
 local count = 0
 for _, path in ipairs(vim.split(vim.env.PATH, ':', { plain = true })) do
   assert(path ~= '', 'PATH permits implicit current-directory lookup')
+  if lsp.uses_mise then assert(not path:find('/mason/', 1, true), 'startup retained an inherited Mason path: ' .. path) end
   if path == vim.env.HOME .. '/bin' then count = count + 1 end
 end
 assert(count == tonumber(vim.env.TEST_USER_BIN_COUNT), 'user bin entry was duplicated or retained')
@@ -80,6 +84,7 @@ for _, mode in ipairs { 'enabled', 'venv', 'ignored', 'nonexecutable' } do
   environment.XDG_DATA_HOME = vim.env.XDG_DATA_HOME or vim.fs.dirname(vim.fn.stdpath 'data')
   environment.HOME = root
   environment.PATH = root .. '/bin:' .. root .. '/managed/bin:' .. vim.env.PATH .. '::'
+  if require('custom.lsp').uses_mise then environment.PATH = root .. '/mason/bin:' .. root .. '/mason/packages/ansible-lint/venv/bin/:' .. environment.PATH end
   environment.DOTFILES_IGNORE_USER_BIN = mode == 'ignored' and '1' or ''
   environment.VIRTUAL_ENV = mode == 'venv' and (root .. '/project venv') or ''
   environment.TEST_EXPECTED = mode == 'venv' and (root .. '/project venv/bin/path-probe') or mode == 'enabled' and (root .. '/bin/path-probe') or managed

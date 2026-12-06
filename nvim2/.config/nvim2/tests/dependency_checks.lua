@@ -144,30 +144,32 @@ end
 
 local checks = require 'custom.checks'
 local lsp = require 'custom.lsp'
-local original_tools = lsp.tools
-lsp.tools = { { 'rolling', version = 'latest' } }
-local rolling_results = checks.run { tools = false }
-lsp.tools = {
-  { 'duplicate', version = '1.2.3' },
-  { 'duplicate', version = '1.2.3' },
-}
-local duplicate_results = checks.run { tools = false }
-lsp.tools = original_tools
-local rolling_declarations = result_named(rolling_results, 'Tool declarations')
-assert(rolling_declarations and not rolling_declarations.ok and rolling_declarations.detail:find('not exact', 1, true), 'rolling tool version was accepted')
-local duplicate_declarations = result_named(duplicate_results, 'Tool declarations')
-assert(
-  duplicate_declarations and not duplicate_declarations.ok and duplicate_declarations.detail:find('duplicate', 1, true),
-  'duplicate tool declaration was accepted'
-)
-assert(result_named(rolling_results, 'PackChanged policy'), 'a failed category stopped subsequent reporting')
+if not lsp.uses_mise then
+  local original_tools = lsp.tools
+  lsp.tools = { { 'rolling', version = 'latest' } }
+  local rolling_results = checks.run { tools = false }
+  lsp.tools = {
+    { 'duplicate', version = '1.2.3' },
+    { 'duplicate', version = '1.2.3' },
+  }
+  local duplicate_results = checks.run { tools = false }
+  lsp.tools = original_tools
+  local rolling_declarations = result_named(rolling_results, 'Tool declarations')
+  assert(rolling_declarations and not rolling_declarations.ok and rolling_declarations.detail:find('not exact', 1, true), 'rolling tool version was accepted')
+  local duplicate_declarations = result_named(duplicate_results, 'Tool declarations')
+  assert(
+    duplicate_declarations and not duplicate_declarations.ok and duplicate_declarations.detail:find('duplicate', 1, true),
+    'duplicate tool declaration was accepted'
+  )
+  assert(result_named(rolling_results, 'PackChanged policy'), 'a failed category stopped subsequent reporting')
+end
 
 if vim.env.NVIM2_CHECK_TOOLS ~= '0' and #lsp.tools > 0 then
   local original_probes = lsp.tool_probes
   lsp.tool_probes = { [lsp.tools[1][1]] = { { 'nvim2-executable-that-does-not-exist', '--version' } } }
   local probe_results = checks.run()
   lsp.tool_probes = original_probes
-  local probe = result_named(probe_results, 'Mason executable probes')
+  local probe = result_named(probe_results, lsp.uses_mise and 'mise executable probes' or 'Mason executable probes')
   assert(probe and not probe.ok and probe.detail:find('could not start', 1, true), 'missing executable probe was not actionable')
   assert(result_named(probe_results, 'Treesitter parsers'), 'failed executable stopped later categories')
 end

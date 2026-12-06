@@ -58,7 +58,7 @@ local function stopped(line)
     if command then
       local arguments = command:read '*a'
       command:close()
-      if arguments:find('debugpy.adapter', 1, true) then adapter_pids[tonumber(child_pid)] = true end
+      if arguments:find('debugpy.adapter', 1, true) or arguments:find('debugpy-adapter', 1, true) then adapter_pids[tonumber(child_pid)] = true end
     end
   end
 end
@@ -102,7 +102,8 @@ local function fixtures()
   write(vim.fs.joinpath(project, 'pyproject.toml'), { '[project]', 'name = "nvim2-debug-check"', 'version = "0.0.0"' })
   write(vim.fs.joinpath(project, '.env'), { 'NVIM2_DEBUG_CHECK_ENV=project' })
   write(vim.fs.joinpath(outside, '.env'), { 'NVIM2_DEBUG_CHECK_ENV=outside', 'NVIM2_DEBUG_CHECK_OUTSIDE=unexpected' })
-  local adapter_python = vim.fs.joinpath(vim.fn.stdpath 'data', 'mason', 'packages', 'debugpy', 'venv', 'bin', 'python')
+  local adapter_python = require('custom.lsp').uses_mise and vim.fn.exepath 'python3'
+    or vim.fs.joinpath(vim.fn.stdpath 'data', 'mason', 'packages', 'debugpy', 'venv', 'bin', 'python')
   local venv = vim.fs.joinpath(project, '.venv')
   local creation = vim.system({ adapter_python, '-I', '-B', '-m', 'venv', '--without-pip', venv }, { text = true }):wait(10000)
   assert(creation.code == 0, 'could not create project venv: ' .. (creation.stderr or ''))
@@ -350,7 +351,7 @@ local function check_attach(fixture)
     'import pathlib',
     'import sys',
     'import time',
-    'debugpy.listen(("127.0.0.1", int(sys.argv[1])))',
+    'if sys.argv[1] != "-": debugpy.listen(("127.0.0.1", int(sys.argv[1])))',
     'pathlib.Path(sys.argv[2]).touch()',
     'debugpy.wait_for_client()',
     'value = 42',
@@ -358,11 +359,9 @@ local function check_attach(fixture)
     '    time.sleep(0.01)',
   })
   local child_result
-  local child = vim.system(
-    { fixture.adapter_python, '-I', '-B', '-X', 'frozen_modules=off', attach_file, tostring(port), ready, finish_file },
-    { text = true, timeout = 30000, env = { PYTHONDONTWRITEBYTECODE = '1' } },
-    function(result) child_result = result end
-  )
+  local command = require('custom.lsp').uses_mise and { 'debugpy', '--listen', '127.0.0.1:' .. port, attach_file, '-', ready, finish_file }
+    or { fixture.adapter_python, '-I', '-B', '-X', 'frozen_modules=off', attach_file, tostring(port), ready, finish_file }
+  local child = vim.system(command, { text = true, timeout = 30000, env = { PYTHONDONTWRITEBYTECODE = '1' } }, function(result) child_result = result end)
   table.insert(children, child)
   wait_for(function() return vim.uv.fs_stat(ready) ~= nil or child_result ~= nil end, 'loopback debugpy server did not start')
   assert(not child_result, 'loopback server exited: ' .. vim.inspect(child_result))

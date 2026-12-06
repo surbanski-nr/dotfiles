@@ -1104,7 +1104,7 @@ The main day-to-day language stacks are:
 
 | Language                            | LSP                        | Formatter                          | Additional diagnostics    |
 | ----------------------------------- | -------------------------- | ---------------------------------- | ------------------------- |
-| TypeScript, TSX, JavaScript and JSX | TypeScript Language Server | Prettier                           | ESLint through `eslint_d` |
+| TypeScript, TSX, JavaScript and JSX | TypeScript Language Server | Prettier                           | ESLint                    |
 | Python                              | Pyright and Ruff           | Ruff import sorting and formatting | Ruff                      |
 | Go                                  | gopls                      | goimports                          | Project-configured golangci-lint v2 |
 | Bash and POSIX shell                | Bash Language Server       | shfmt                              | ShellCheck                |
@@ -1184,11 +1184,12 @@ HTML uses the HTML Language Server for completion, hover, symbols and
 diagnostics, the HTML Treesitter parser for syntax support and Prettier for
 formatting.
 
-TypeScript, TSX, JavaScript and JSX use Prettier for formatting and `eslint_d`
+TypeScript, TSX, JavaScript and JSX use Prettier for formatting and ESLint
 for diagnostics after save. ESLint runs only when the file belongs to a tree
 containing `eslint.config.*`, a legacy `.eslintrc*`, or an `eslintConfig`
 section in `package.json`. Keep the project's ESLint plugins and parser in its
-own `package.json`; Mason supplies the reusable `eslint_d` runner. The
+own `package.json`. Mason supplies `eslint_d` on hosts. In the devcontainer,
+Neovim runs the project's `eslint` or the executable pinned in mise. The
 TypeScript Language Server provides completion, hover, navigation, references,
 rename, symbols and code actions for TypeScript, TSX, JavaScript and JSX. It
 uses the project's TypeScript version when one is installed locally.

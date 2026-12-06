@@ -14,7 +14,7 @@ health_home=$(mktemp -d)
 tmux_socket=$health_home/login.socket
 agent_pid=
 bin=/opt/mise/shims
-export PATH="$bin:/opt/nvim2/mason/bin:$repo_dir/scripts:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH="$bin:$repo_dir/scripts:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export DOTFILES_IGNORE_USER_BIN=1 PYTHONDONTWRITEBYTECODE=1 GIT_OPTIONAL_LOCKS=0
 export XDG_CACHE_HOME=$health_home/.cache XDG_STATE_HOME=$health_home/.local/state
 export NVIM2_BENCHMARK_RUNS=3
@@ -158,12 +158,7 @@ source "$repo_dir/tests/tools/k9s.sh"
 yamllint=$(type -P yamllint || true)
 health_stage k9s health_k9s "$bin" "$health_home" "$repo_dir/k9s/.config/k9s" "$yamllint"
 
-for venv in /opt/nvim2/mason/packages/*/venv; do
-  [[ -f $venv/pyvenv.cfg ]] || continue
-  health_stage "${venv%/venv} Python dependencies" \
-    env -u PYTHONHOME -u PYTHONPATH PIP_CONFIG_FILE=/dev/null \
-    timeout --kill-after=5s 120s "$venv/bin/python" -I -B -m pip check
-done
+health_stage 'Mason package directory absent' test ! -e /opt/nvim2/mason
 
 health_stage 'Neovim functional checks' timeout --kill-after=30s 1200s \
   bash nvim2/.config/nvim2/tests/check_runner.sh

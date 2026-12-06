@@ -27,6 +27,7 @@ end
 
 function M.requirements()
   local required = { rg = true }
+  if require('custom.lsp').uses_mise then return { 'go', 'nodejs', 'python', 'rg', 'terraform' } end
   local registry = require 'mason-registry'
   for _, tool in ipairs(require('custom.lsp').tools) do
     local source = registry.get_package(tool[1]).spec.source.id
@@ -45,7 +46,7 @@ function M.requirements()
   return result
 end
 
-function M.check_configuration()
+local function check_mason_configuration(need_feature_command)
   local registry = require 'mason-registry'
   local refreshed, success = false, false
   registry.refresh(function(ok)
@@ -76,6 +77,15 @@ function M.check_configuration()
     command = vim.fs.basename(command)
     need(assert(owners[command], feature .. ' has no Mason package for command ' .. command), feature)
   end
+  need_feature_command(need_command)
+  local dap = require 'dap'
+  if dap.configurations.python then need('debugpy', 'Python debugger') end
+  if dap.configurations.go then need('delve', 'Go debugger') end
+  if #require('custom.treesitter').parsers > 0 then need('tree-sitter-cli', 'Treesitter parser installation') end
+  return 'Configured features have their declared Mason packages'
+end
+
+local function check_feature_commands(need_command)
   local conform = require 'conform'
   for filetype, formatters in pairs(conform.formatters_by_ft) do
     for _, formatter in ipairs(formatters) do
@@ -98,11 +108,37 @@ function M.check_configuration()
   for _, linter in ipairs(require('custom.plugins.lint').workflow_linters) do
     need_command(lint.linters[linter].cmd, 'GitHub workflow linter ' .. linter)
   end
-  local dap = require 'dap'
-  if dap.configurations.python then need('debugpy', 'Python debugger') end
-  if dap.configurations.go then need('delve', 'Go debugger') end
-  if #require('custom.treesitter').parsers > 0 then need('tree-sitter-cli', 'Treesitter parser installation') end
-  return 'Configured features have their declared Mason packages'
+end
+
+function M.check_configuration()
+  local lsp = require 'custom.lsp'
+  if not lsp.uses_mise then return check_mason_configuration(check_feature_commands) end
+
+  local function need(command, feature)
+    assert(command and vim.fn.executable(command) == 1, feature .. ' requires ' .. (command or 'an executable') .. ' on PATH')
+  end
+  local project_aware_commands = {
+    cssls = 'vscode-css-language-server',
+    html = 'vscode-html-language-server',
+    jsonls = 'vscode-json-language-server',
+    ts_ls = 'typescript-language-server',
+    yamlls = 'yaml-language-server',
+  }
+  for server in pairs(lsp.servers) do
+    local cmd = vim.lsp.config[server].cmd
+    need(type(cmd) == 'table' and cmd[1] or project_aware_commands[server], 'LSP ' .. server)
+  end
+  if lsp.servers.ansiblels then
+    for _, command in ipairs { 'ansible', 'ansible-config', 'ansible-lint', 'ansible-playbook' } do
+      need(command, 'Ansible LSP')
+    end
+  end
+  if lsp.servers.ts_ls then need('tsserver', 'TypeScript LSP fallback') end
+  if require('dap').configurations.python then need('debugpy-adapter', 'Python debugger') end
+  if require('dap').configurations.go then need('dlv', 'Go debugger') end
+  if #require('custom.treesitter').parsers > 0 then need('tree-sitter', 'Treesitter parser installation') end
+  check_feature_commands(need)
+  return 'Configured commands are executable on PATH'
 end
 
 return M
