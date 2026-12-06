@@ -613,13 +613,12 @@ Run `kubectl cnpg version` to check the installed plugin. It uses the same
 upstream archive as the Krew index.
 
 Mise supports several installed versions of one tool. The first entry in its
-TOML array is the default. Kubectl and Helm list the same retained versions as
-`tools.env`: kubectl 1.36.0, 1.34.12 and 1.27.11, and Helm 4.3.0 and 3.21.0.
+TOML array is the default. Keep the retained kubectl versions aligned with
+`tools.env`: 1.36.0, 1.34.12 and 1.27.11. The devcontainer bundles only Helm
+3.21.0. The host packages bundle both versions and default to Helm 4.3.0.
 The 2.4.0 record in `tools.env` belongs to the separate `helm-schema` plugin.
-Keep these two version lists aligned when updating either installation path,
-then regenerate `mise.lock` and rebuild the image.
 
-Inside the container, choose another installed version for one command:
+Inside the container, select an installed version explicitly for one command:
 
 ```bash
 mise exec kubectl@1.34.12 -- kubectl version --client
@@ -703,6 +702,11 @@ configuration links and Neovim dependencies. Add a new image CLI tool to
 `mise.toml` or the apt list. Neovim's LSP, formatter, linter and parser
 configuration controls its editor dependencies; Mason installs those enabled
 tools.
+
+Mise installs the pinned tmux binary. Interactive Fish and Bash add the mise
+shims to `PATH`, so you can run `tmux attach` from either shell. Debian supplies
+terminfo, including `tmux-256color`. The config loads plugins pinned in
+Dockerfile from `/opt/tmux/plugins` without TPM.
 
 Azure CLI (`az`), AWS CLI (`aws`), Claude Code (`claude`), Codex (`codex`),
 GitHub Copilot CLI (`copilot`) and GitHub CLI (`gh`) are included through mise.

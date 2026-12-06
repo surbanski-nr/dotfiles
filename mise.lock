@@ -33,37 +33,37 @@ dependency_prereleases = "allow"
 with = '["pip"]'
 
 [[tools.claude]]
-version = "2.1.323"
+version = "2.1.337"
 backend = "aqua:anthropics/claude-code"
-specifiers = ["2.1.323"]
+specifiers = ["2.1.337"]
 
 [tools.claude."platforms.linux-x64"]
-checksum = "sha256:522255678548859b9799b7b098c03a3aa286c9a9ede01957e35f4713ccc43631"
+checksum = "sha256:9aabbc5c3ee3c6e3bc2af573ee547ce209f6d5d763cf27096693d6da6b9bd978"
 checksum_source = "mise-versions"
-url = "https://github.com/anthropics/claude-code/releases/download/v2.1.323/claude-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/anthropics/claude-code/releases/assets/741010604"
+url = "https://github.com/anthropics/claude-code/releases/download/v2.1.337/claude-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/anthropics/claude-code/releases/assets/833128892"
 
 [[tools.codex]]
-version = "0.169.0"
+version = "0.174.0"
 backend = "aqua:openai/codex"
-specifiers = ["0.169.0"]
+specifiers = ["0.174.0"]
 
 [tools.codex."platforms.linux-x64"]
-checksum = "sha256:3b8ed091149cc63a59046b9f094bcfa21cdb4dda15ede441ce369bcee4a71ba0"
+checksum = "sha256:c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013"
 checksum_source = "mise-versions"
-url = "https://github.com/openai/codex/releases/download/rust-v0.169.0/codex-package-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/openai/codex/releases/assets/742918488"
+url = "https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-package-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/openai/codex/releases/assets/830027365"
 
 [[tools.copilot]]
-version = "1.0.111"
+version = "1.0.121"
 backend = "aqua:github/copilot-cli"
-specifiers = ["1.0.111"]
+specifiers = ["1.0.121"]
 
 [tools.copilot."platforms.linux-x64"]
-checksum = "sha256:33ea4378ccc829bc18520648ad97c8fb1d9de4ba478ebff8eb2ad890aa0a95c8"
+checksum = "sha256:27a269d41bd5436a1cca1f8763cedc957c52e5cf185999374a9f679114a0f267"
 checksum_source = "mise-versions"
-url = "https://github.com/github/copilot-cli/releases/download/v1.0.111/copilot-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/github/copilot-cli/releases/assets/743798618"
+url = "https://github.com/github/copilot-cli/releases/download/v1.0.121/copilot-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/github/copilot-cli/releases/assets/833167221"
 
 [[tools.fd]]
 version = "10.5.0"
@@ -120,15 +120,6 @@ specifiers = ["1.27.2"]
 [tools.go."platforms.linux-x64"]
 checksum = "sha256:ecbadb99091a3f46e31f5f934b068b1864eafa7995211b39eaddf76996045fe5"
 url = "https://dl.google.com/go/go1.27.2.linux-amd64.tar.gz"
-
-[[tools.helm]]
-version = "4.3.0"
-backend = "aqua:helm/helm"
-specifiers = ["4.3.0"]
-
-[tools.helm."platforms.linux-x64"]
-checksum = "sha256:86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb"
-url = "https://get.helm.sh/helm-v4.3.0-linux-amd64.tar.gz"
 
 [[tools.helm]]
 version = "3.21.0"
@@ -262,15 +253,15 @@ checksum = "sha256:b294a556e639d64338823920e5866c21c02741742d2e1529ee1a225c1ec92
 url = "https://nodejs.org/dist/v22.23.2/node-v22.23.2-linux-x64.tar.gz"
 
 [[tools.oh-my-posh]]
-version = "31.3.0"
+version = "33.4.2"
 backend = "aqua:JanDeDobbeleer/oh-my-posh"
-specifiers = ["31.3.0"]
+specifiers = ["33.4.2"]
 
 [tools.oh-my-posh."platforms.linux-x64"]
-checksum = "sha256:92a253b607dbc632f9e45c9de06cb9650a1a3e7c36df2012a7b7600f22dcad80"
+checksum = "sha256:87817a0cdc77ebb8d037784bc13544966e4a3010dd4f18ebf0ebcb306e284aa2"
 checksum_source = "mise-versions"
-url = "https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/v31.3.0/posh-linux-amd64"
-url_api = "https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/releases/assets/561442734"
+url = "https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/v33.4.2/posh-linux-amd64"
+url_api = "https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/releases/assets/819056428"
 
 [[tools.python]]
 version = "3.12.12"
@@ -323,6 +314,17 @@ specifiers = ["1.16.4"]
 [tools.terraform."platforms.linux-x64"]
 checksum = "sha256:dc94af0eef1147718ad7c8daea792ed199e3e0492eec180d0adafa2a65a879df"
 url = "https://releases.hashicorp.com/terraform/1.16.4/terraform_1.16.4_linux_amd64.zip"
+
+[[tools.tmux]]
+version = "3.8"
+backend = "aqua:tmux/tmux-builds"
+specifiers = ["3.8"]
+
+[tools.tmux."platforms.linux-x64"]
+checksum = "sha256:147849ff18b62a8aa3d5d8f75dd07c3f9fdfad529f932236afdec838fc1d15e1"
+checksum_source = "mise-versions"
+url = "https://github.com/tmux/tmux-builds/releases/download/v3.8/tmux-3.8-linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/tmux/tmux-builds/releases/assets/721688991"
 
 [[tools.trivy]]
 version = "0.74.0"

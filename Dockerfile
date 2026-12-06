@@ -29,7 +29,6 @@ RUN apt-get update \
         openssh-client \
         pkg-config \
         procps \
-        tmux \
         unzip \
         vim \
         xz-utils \

@@ -291,7 +291,7 @@ tasks:
               --env "DOTFILES_UID=$runtime_id" \
               --env "DOTFILES_GID=$runtime_id" \
               --env "SHELL=$login_shell" \
-              dev bash /opt/dotfiles/tests/devcontainer_shell_test.sh
+              dev mise exec -- bash /opt/dotfiles/tests/devcontainer_shell_test.sh
         done
       - |
         docker_socket=${DOTFILES_DOCKER_SOCKET:-/var/run/docker.sock}
