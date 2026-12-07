@@ -1,4 +1,5 @@
 local profile = dofile(vim.fn.stdpath 'config' .. '/tests/profile.lua')
+local lsp = require 'custom.lsp'
 
 local function run()
   if vim.env.NVIM2_CHECK_TOOLS == '0' then
@@ -21,6 +22,23 @@ local function run()
   write(vim.fs.joinpath(temporary, '.luarc.json'), { '{}' })
   write(vim.fs.joinpath(temporary, 'package.json'), { '{"private":true}' })
   write(vim.fs.joinpath(temporary, 'tsconfig.json'), { '{"compilerOptions":{"strict":true,"jsx":"react-jsx"}}' })
+  local local_tsc_started
+  if lsp.uses_mise and profile.server(lsp.typescript_server) then
+    local old_tsc = vim.fs.joinpath(temporary, 'node_modules', '.bin', 'tsc')
+    write(old_tsc, { '#!/bin/sh', '[ "$1" = --version ] || exit 1', 'echo "Version 6.0.3"' })
+    assert(vim.fn.setfperm(old_tsc, 'rwxr-xr-x') == 1)
+
+    local local_project = vim.fs.joinpath(temporary, 'react')
+    local local_tsc = vim.fs.joinpath(local_project, 'node_modules', '.bin', 'tsc')
+    local_tsc_started = vim.fs.joinpath(local_project, 'tsc.started')
+    write(vim.fs.joinpath(local_project, 'package-lock.json'), { '{}' })
+    write(local_tsc, {
+      '#!/bin/sh',
+      '[ "$1" != --lsp ] || touch ' .. vim.fn.shellescape(local_tsc_started),
+      'exec ' .. vim.fn.shellescape(vim.fn.exepath 'tsc') .. ' "$@"',
+    })
+    assert(vim.fn.setfperm(local_tsc, 'rwxr-xr-x') == 1)
+  end
   write(vim.fs.joinpath(temporary, 'ansible.cfg'), { '[defaults]', 'inventory = hosts' })
   write(vim.fs.joinpath(temporary, 'Chart.yaml'), { 'apiVersion: v2', 'name: nvim2-check', 'version: 0.1.0' })
 
@@ -55,7 +73,7 @@ local function run()
     {
       path = 'sample.ts',
       filetype = 'typescript',
-      clients = { 'ts_ls' },
+      clients = { lsp.typescript_server },
       parser = 'typescript',
       lines = { 'const typed:number="wrong";', 'const label="hello";', 'label.to' },
       formatted = 'const typed: number = "wrong";',
@@ -63,9 +81,9 @@ local function run()
       completion = true,
     },
     {
-      path = 'sample.tsx',
+      path = 'react/sample.tsx',
       filetype = 'typescriptreact',
-      clients = { 'ts_ls' },
+      clients = { lsp.typescript_server },
       parser = 'tsx',
       lines = { 'export const App=()=> <div>ok</div>' },
       formatted = 'export const App = () => <div>ok</div>;',
@@ -184,14 +202,14 @@ local function run()
       end
     end
 
-    -- Cold tsserver can attach before its project analysis is ready.
+    -- A cold language server can attach before its project analysis is ready.
     if fixture.diagnostic and vim.iter(fixture.clients):any(profile.server) then
       assert(vim.wait(15000, function() return #vim.diagnostic.get(buffer) > 0 end), 'LSP produced no expected diagnostic for ' .. fixture.path)
     end
 
-    if fixture.completion and profile.server 'ts_ls' then
+    if fixture.completion and profile.server(lsp.typescript_server) then
       vim.api.nvim_win_set_cursor(0, { 3, 8 })
-      local client = client_named(buffer, 'ts_ls')
+      local client = client_named(buffer, lsp.typescript_server)
       local response = client:request_sync('textDocument/completion', vim.lsp.util.make_position_params(0, client.offset_encoding), 10000, buffer)
       local result = response and response.result
       local items = result and (result.items or result)
@@ -208,6 +226,7 @@ local function run()
     vim.api.nvim_buf_delete(buffer, { force = true })
   end
 
+  if local_tsc_started then assert(vim.fn.filereadable(local_tsc_started) == 1, 'The project TypeScript 7 executable did not start the TSX language server') end
   vim.fn.delete(temporary, 'rf')
   vim.fn.delete(generic_yaml_root, 'rf')
   io.stdout:write 'Nvim2 language checks passed\n'

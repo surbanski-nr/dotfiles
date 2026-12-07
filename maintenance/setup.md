@@ -292,6 +292,19 @@ Then run the stow command above and reload with
 `source ~/.config/fish/config.fish` in Fish. `bstow` preserves existing regular
 files and reports conflicts; image upgrades do not replace personal configuration.
 
+### Bash command-line editing
+
+In Bash's default Readline Emacs mode, use these shortcuts at the prompt.
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+W` | Delete backward to the previous whitespace-separated word boundary |
+| `Alt+D` | Delete forward to the end of the current or next word |
+| `Ctrl+U` | Delete from the cursor to the start of the line |
+| `Ctrl+K` | Delete from the cursor to the end of the line |
+| `Alt+B` | Move backward to the start of the current or previous word |
+| `Alt+F` | Move forward to the end of the current or next word |
+
 ### Fish history
 
 At each prompt, `history merge` picks up saved commands from other Fish
@@ -768,8 +781,10 @@ fail the build.
 In the devcontainer, the locked uv environment for `ansible-lint` exposes
 the `ansible-core` commands on PATH. The debugger uses `debugpy-adapter`
 from mise and chooses the interpreter for the program from the project.
-The TypeScript server uses the mise TypeScript installation as a fallback
-for projects without a local TypeScript installation.
+TypeScript 7 provides the devcontainer's language server through
+`tsc --lsp --stdio`. Neovim uses a project's TypeScript 7 or newer when
+available and falls back to the version pinned in mise. Host installations
+use the Mason-managed TypeScript Language Server.
 The devcontainer runs `eslint` after save through `nvim-lint`. It prefers the
 executable in the project and falls back to the version pinned in mise.
 

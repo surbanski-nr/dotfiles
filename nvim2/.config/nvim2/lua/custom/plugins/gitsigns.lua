@@ -1,6 +1,4 @@
--- Adds git related signs to the gutter, as well as utilities for managing changes
--- NOTE: gitsigns is already included in init.lua but contains only the base
--- config. This will add also the recommended keymaps.
+-- Git signs and keymaps for hunks and diffs.
 
 vim.pack.add { 'https://github.com/lewis6991/gitsigns.nvim' }
 
@@ -55,6 +53,6 @@ gitsigns.setup {
     map('n', '<leader>tw', gitsigns.toggle_word_diff, { desc = '[T]oggle git intra-line [w]ord diff' })
 
     -- Text object
-    map({ 'o', 'x' }, 'ih', gitsigns.select_hunk)
+    map({ 'o', 'x' }, 'ih', gitsigns.select_hunk, { desc = 'text object [i]nside [h]unk' })
   end,
 }

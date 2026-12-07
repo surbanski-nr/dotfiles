@@ -14,7 +14,7 @@ with the Kickstart template, not that the plugin comes with Neovim.
 | `blink.cmp`                 | Main `init.lua`                                      | Complete from `lsp`, `path` and `snippets` with the Lua matcher and Neovim's native snippet engine |
 | `conform.nvim`              | `lua/custom/conform.lua`                             | Format manually and on save, including Ruff formatting for Python                                                |
 | `fidget.nvim`               | Main `init.lua`                                      | Show language-server progress without a permanent UI panel                                                       |
-| `gitsigns.nvim`             | Kickstart module enabled by the custom loader        | Show Git changes and provide hunk, blame and diff actions                                                        |
+| `gitsigns.nvim`             | `lua/custom/plugins/gitsigns.lua`                    | Show Git changes and provide hunk, blame and diff actions                                                        |
 | `guess-indent.nvim`         | Main `init.lua`                                      | Detect indentation settings from the current file                                                                |
 | `indent-blankline.nvim`     | Custom module                                        | Draw narrow indentation guides and mark the current Treesitter scope                                             |
 | `mason-lspconfig.nvim`      | Main `init.lua`                                      | Connect Mason-installed servers to Neovim's LSP configuration names                                              |

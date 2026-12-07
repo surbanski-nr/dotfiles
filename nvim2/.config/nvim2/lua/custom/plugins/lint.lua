@@ -67,13 +67,10 @@ local eslint_configs = {
   '.eslintrc.yml',
 }
 
-local function eslint_config_dir(bufnr)
-  local path = vim.api.nvim_buf_get_name(bufnr)
-  local start = path ~= '' and vim.fs.dirname(path) or vim.fn.getcwd()
-  local config = vim.fs.find(eslint_configs, { path = start, upward = true })[1]
+local function eslint_config_dir(directory)
+  local config = vim.fs.find(eslint_configs, { path = directory, upward = true })[1]
   if config then return vim.fs.dirname(config) end
 
-  local directory = start
   while directory do
     local file = vim.fs.joinpath(directory, 'package.json')
     if vim.uv.fs_stat(file) then
@@ -83,6 +80,22 @@ local function eslint_config_dir(bufnr)
     local parent = vim.fs.dirname(directory)
     directory = parent ~= directory and parent or nil
   end
+end
+
+local function lint_eslint(bufnr)
+  local path = vim.api.nvim_buf_get_name(bufnr)
+  local directory = path ~= '' and vim.fs.dirname(path) or vim.fn.getcwd()
+  local cwd = eslint_config_dir(directory)
+  if not cwd then return end
+
+  local project_bin = vim.fs.find('node_modules/.bin/' .. eslint, { path = directory, upward = true, type = 'file' })[1]
+  lint.try_lint(eslint, {
+    cwd = cwd,
+    wrap_linter = function(linter)
+      if project_bin and vim.fn.executable(project_bin) == 1 then linter.cmd = project_bin end
+      return linter
+    end,
+  })
 end
 
 lint.linters_by_ft = {
@@ -111,20 +124,8 @@ vim.api.nvim_create_autocmd('BufWritePost', {
         lint_go(event.buf)
         return
       end
-      local eslint_cwd
-      if vim.tbl_contains(linters, eslint) then eslint_cwd = eslint_config_dir(event.buf) end
-      lint.try_lint(nil, {
-        filter = function(linter) return linter.name ~= eslint or eslint_cwd ~= nil end,
-        wrap_linter = eslint_cwd and function(linter)
-          if linter.name == eslint then
-            linter.cwd = eslint_cwd
-            local directory = vim.fs.dirname(vim.api.nvim_buf_get_name(event.buf)) or eslint_cwd
-            local local_bin = vim.fs.find('node_modules/.bin/' .. eslint, { path = directory, upward = true, type = 'file' })[1]
-            if local_bin and vim.fn.executable(local_bin) == 1 then linter.cmd = local_bin end
-          end
-          return linter
-        end or nil,
-      })
+      if vim.tbl_contains(linters, eslint) then lint_eslint(event.buf) end
+      lint.try_lint(nil, { filter = function(linter) return linter.name ~= eslint end })
       if is_github_workflow(event.buf) then lint.try_lint(M.workflow_linters) end
     end)
   end,

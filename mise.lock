@@ -370,16 +370,10 @@ backend = "npm:pyright"
 specifiers = ["1.1.408"]
 
 [[tools."npm:typescript"]]
-version = "6.0.3"
-aube = { path = ".mise/locks/npm-typescript/6.0.3", digest = "sha256:bfd4f60761264c1fe455bfca4cc3841cabe82be4d3aa7c85d578f29f6a674804" }
+version = "7.0.2"
+aube = { path = ".mise/locks/npm-typescript/7.0.2", digest = "sha256:3d06b3b23564c68cdad7815c356edb1506fab1c42bfb8c54234134fd9650ec17" }
 backend = "npm:typescript"
-specifiers = ["6.0.3"]
-
-[[tools."npm:typescript-language-server"]]
-version = "5.3.0"
-aube = { path = ".mise/locks/npm-typescript-language-server/5.3.0", digest = "sha256:6eaabf30ca08f5112e18b0edca76cac5ebb2a8635a78ba492231848f78d57c2d" }
-backend = "npm:typescript-language-server"
-specifiers = ["5.3.0"]
+specifiers = ["7.0.2"]
 
 [[tools."npm:vscode-langservers-extracted"]]
 version = "4.10.0"

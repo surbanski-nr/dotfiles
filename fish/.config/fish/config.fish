@@ -42,11 +42,13 @@ if test -n "$MISE_SYSTEM_DATA_DIR"
     set -a preferred_paths "$MISE_SYSTEM_DATA_DIR/shims"
 end
 if test "$NVIM2_TOOL_PROVIDER" = mise
+    # Drop tool paths inherited from a Mason session.
     set -l clean_path
     for entry in $PATH
-        if not string match -rq '/mason/(bin|packages/ansible-lint/venv/bin)/*$' -- "$entry"
-            set -a clean_path "$entry"
+        if string match -rq '/mason/(bin|packages/ansible-lint/venv/bin)/*$' -- "$entry"
+            continue
         end
+        set -a clean_path "$entry"
     end
     set -gx PATH $clean_path
 else

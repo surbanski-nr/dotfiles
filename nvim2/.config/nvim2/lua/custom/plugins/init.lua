@@ -1,4 +1,4 @@
-require 'kickstart.plugins.gitsigns'
+require 'custom.plugins.gitsigns'
 require 'kickstart.plugins.neo-tree'
 require 'custom.plugins.default_colors'
 require 'custom.plugins.debug'

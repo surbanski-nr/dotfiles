@@ -3,6 +3,7 @@ local mason_root = vim.fn.stdpath 'data' .. '/mason'
 
 M.uses_mise = vim.env.NVIM2_TOOL_PROVIDER == 'mise'
 M.eslint_linter = M.uses_mise and 'eslint' or 'eslint_d'
+M.typescript_server = M.uses_mise and 'tsc' or 'ts_ls'
 M.mason_plugins = {
   { name = 'mason.nvim', src = 'https://github.com/mason-org/mason.nvim' },
   { name = 'mason-lspconfig.nvim', src = 'https://github.com/mason-org/mason-lspconfig.nvim' },
@@ -33,7 +34,6 @@ M.servers = {
     on_attach = function(client) client.server_capabilities.hoverProvider = false end,
   },
   taplo = {},
-  ts_ls = {},
   terraformls = {},
   yamlls = {
     settings = {
@@ -80,19 +80,23 @@ if M.uses_mise then
     '--logpath=' .. vim.fs.joinpath(vim.fn.stdpath 'state', 'lua-language-server'),
     '--metapath=' .. vim.fs.joinpath(vim.fn.stdpath 'cache', 'lua-language-server'),
   }
-  M.servers.ts_ls.before_init = function(params, config)
-    local options = params.initializationOptions or {}
-    options.tsserver = options.tsserver or {}
-    if options.tsserver.fallbackPath then return end
-
-    local result = vim.system({ 'mise', 'where', 'npm:typescript' }, { cwd = config.root_dir, text = true, timeout = 5000 }):wait()
-    assert(result.code == 0, 'Could not locate TypeScript from mise: ' .. vim.trim(result.stderr or ''))
-    local tsserver = vim.fs.joinpath(vim.trim(result.stdout), 'node_modules', 'typescript', 'lib', 'tsserver.js')
-    assert(vim.uv.fs_stat(tsserver), 'Could not find tsserver.js in the mise TypeScript installation: ' .. tsserver)
-    options.tsserver.fallbackPath = tsserver
-    params.initializationOptions = options
-  end
+  M.servers.tsc = {
+    filetypes = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' },
+    -- Reuse ts_ls's workspace detection, including its exclusion of Deno projects.
+    root_dir = function(bufnr, on_dir) vim.lsp.config.ts_ls.root_dir(bufnr, on_dir) end,
+    cmd = function(dispatchers, config)
+      local command = 'tsc'
+      local local_tsc = vim.fs.joinpath(config.root_dir, 'node_modules', '.bin', 'tsc')
+      if vim.fn.executable(local_tsc) == 1 then
+        local result = vim.system({ local_tsc, '--version' }, { text = true, timeout = 5000 }):wait()
+        local version = vim.version.parse(result.stdout or '')
+        if result.code == 0 and version and version.major >= 7 then command = local_tsc end
+      end
+      return vim.lsp.rpc.start({ command, '--lsp', '--stdio' }, dispatchers, { cwd = config.root_dir })
+    end,
+  }
 else
+  M.servers.ts_ls = {}
   -- Mason keeps Ansible CLI inside ansible-lint's virtual environment.
   M.servers.ansiblels.cmd_env = {
     PATH = table.concat({ vim.env.PATH or '/usr/bin:/bin', mason_root .. '/bin', mason_root .. '/packages/ansible-lint/venv/bin' }, ':'),
@@ -159,7 +163,7 @@ M.tool_probes = {
   ['terraform-ls'] = { { 'terraform-ls', 'version' } },
   ['tflint'] = { { 'tflint', '--version' } },
   ['tree-sitter-cli'] = { { 'tree-sitter', '--version' } },
-  ['typescript-language-server'] = { { 'typescript-language-server', '--version' } },
+  ['typescript-language-server'] = { { M.uses_mise and 'tsc' or 'typescript-language-server', '--version' } },
   ['yamlfmt'] = { { 'yamlfmt', '-version' } },
   ['yamllint'] = { { 'yamllint', '--version' } },
 }

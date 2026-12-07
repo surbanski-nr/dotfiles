@@ -609,15 +609,12 @@ local function run()
   local typescript = { 'const unused={answer:42};' }
   if lsp.uses_mise then vim.list_extend(typescript, { 'let count = 1;', 'count = "string";' }) end
   vim.api.nvim_buf_set_lines(0, 0, -1, false, typescript)
-  if profile.server 'ts_ls' and vim.env.NVIM2_CHECK_TOOLS ~= '0' then
+  if profile.server(lsp.typescript_server) and vim.env.NVIM2_CHECK_TOOLS ~= '0' then
     -- Cold server and linter startup can exceed five seconds on a small VM.
     assert(
-      vim.wait(15000, function()
-        return vim.iter(vim.lsp.get_clients { bufnr = 0 }):any(function(client) return client.name == 'ts_ls' end)
-      end),
+      vim.wait(15000, function() return #vim.lsp.get_clients { bufnr = 0, name = lsp.typescript_server } > 0 end),
       'TypeScript Language Server did not attach to a TypeScript project'
     )
-    assert(vim.api.nvim_buf_get_commands(0, {}).LspTypescriptSourceAction, 'TypeScript source-action command is unavailable')
     if lsp.uses_mise then
       assert(
         vim.wait(15000, function()
@@ -625,6 +622,8 @@ local function run()
         end),
         'TypeScript did not report a type mismatch without project dependencies'
       )
+    else
+      assert(vim.api.nvim_buf_get_commands(0, {}).LspTypescriptSourceAction, 'TypeScript source-action command is unavailable')
     end
   end
   if profile.formatter 'prettier' and vim.env.NVIM2_CHECK_TOOLS ~= '0' then

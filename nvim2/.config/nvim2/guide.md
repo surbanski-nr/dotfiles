@@ -1104,7 +1104,7 @@ The main day-to-day language stacks are:
 
 | Language                            | LSP                        | Formatter                          | Additional diagnostics    |
 | ----------------------------------- | -------------------------- | ---------------------------------- | ------------------------- |
-| TypeScript, TSX, JavaScript and JSX | TypeScript Language Server | Prettier                           | ESLint                    |
+| TypeScript, TSX, JavaScript and JSX | TypeScript language server | Prettier                           | ESLint                    |
 | Python                              | Pyright and Ruff           | Ruff import sorting and formatting | Ruff                      |
 | Go                                  | gopls                      | goimports                          | Project-configured golangci-lint v2 |
 | Bash and POSIX shell                | Bash Language Server       | shfmt                              | ShellCheck                |
@@ -1190,9 +1190,11 @@ containing `eslint.config.*`, a legacy `.eslintrc*`, or an `eslintConfig`
 section in `package.json`. Keep the project's ESLint plugins and parser in its
 own `package.json`. Mason supplies `eslint_d` on hosts. In the devcontainer,
 Neovim runs the project's `eslint` or the executable pinned in mise. The
-TypeScript Language Server provides completion, hover, navigation, references,
-rename, symbols and code actions for TypeScript, TSX, JavaScript and JSX. It
-uses the project's TypeScript version when one is installed locally.
+TypeScript language server provides completion, hover, navigation, references,
+rename, symbols and code actions for TypeScript, TSX, JavaScript and JSX.
+The devcontainer uses the server built into TypeScript 7. It prefers a
+project's TypeScript 7 or newer and falls back to the version pinned in mise.
+Host installations use the TypeScript Language Server supplied by Mason.
 
 Terraform Language Server supplies Terraform navigation and code lenses.
 Formatting also needs Terraform CLI, which Mason does not install. On a
@@ -1213,8 +1215,8 @@ npm install --save-dev --save-exact typescript eslint typescript-eslint prettier
 Use `:ConformInfo` to confirm Prettier selection. Save a file and inspect ESLint
 diagnostics with `]d`, `[d` or `<leader>sd`.
 Use the normal LSP mappings such as `grd`, `grr`, `gri`, `grn` and `gra`.
-`:LspTypescriptSourceAction` offers whole-file actions such as organizing
-imports or removing unused code.
+On Mason installations, `:LspTypescriptSourceAction` offers whole-file
+actions such as organizing imports or removing unused code.
 
 ### Temporarily disabling language support
 

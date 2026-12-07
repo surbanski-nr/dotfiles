@@ -121,7 +121,7 @@ function M.check_configuration()
     cssls = 'vscode-css-language-server',
     html = 'vscode-html-language-server',
     jsonls = 'vscode-json-language-server',
-    ts_ls = 'typescript-language-server',
+    tsc = 'tsc',
     yamlls = 'yaml-language-server',
   }
   for server in pairs(lsp.servers) do
@@ -133,7 +133,6 @@ function M.check_configuration()
       need(command, 'Ansible LSP')
     end
   end
-  if lsp.servers.ts_ls then need('tsserver', 'TypeScript LSP fallback') end
   if require('dap').configurations.python then need('debugpy-adapter', 'Python debugger') end
   if require('dap').configurations.go then need('dlv', 'Go debugger') end
   if #require('custom.treesitter').parsers > 0 then need('tree-sitter', 'Treesitter parser installation') end
