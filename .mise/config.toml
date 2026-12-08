@@ -1,0 +1,46 @@
+[settings.task]
+# The tools in mise.toml are installed when building the devcontainer.
+run_auto_install = false
+
+[tasks.task]
+description = "Run any Go Task command from Taskfile.yml"
+raw = true
+raw_args = true
+run = 'PATH="$PWD/bin:$PATH" exec task'
+
+[tasks.dev]
+description = "Open the development VM"
+raw = true
+raw_args = true
+run = 'PATH="$PWD/bin:$PATH" exec task dev'
+
+[tasks.devcontainer]
+description = "Build and open the development container"
+raw = true
+raw_args = true
+run = 'PATH="$PWD/bin:$PATH" exec task devcontainer'
+
+[tasks.validate]
+description = "Run repository validation"
+raw_args = true
+run = 'PATH="$PWD/bin:$PATH" exec task validate'
+
+[tasks.test]
+description = "Test offline packages and the development image"
+raw_args = true
+run = 'PATH="$PWD/bin:$PATH" exec task test'
+
+[tasks."test:offline"]
+description = "Test offline packages"
+raw_args = true
+run = 'PATH="$PWD/bin:$PATH" exec task test:offline'
+
+[tasks."test:devcontainer"]
+description = "Test the development image"
+raw_args = true
+run = 'PATH="$PWD/bin:$PATH" exec task test:devcontainer'
+
+[tasks."update:mise-locks"]
+description = "Regenerate the development image's mise lockfile"
+raw_args = true
+run = 'PATH="$PWD/bin:$PATH" exec task update:mise-locks'
