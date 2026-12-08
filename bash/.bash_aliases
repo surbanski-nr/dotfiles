@@ -372,6 +372,14 @@ gca() {
   fi
 }
 
+unalias gsh 2>/dev/null || true
+gsh() {
+  if [[ ${1:-} =~ ^[0-9]+$ ]]; then
+    set -- "HEAD~$1" "${@:2}"
+  fi
+  command git show "$@"
+}
+
 unalias gl 2>/dev/null || true
 gl() {
   local -a limit=()

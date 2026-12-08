@@ -117,6 +117,13 @@ function gca
     end
 end
 
+function gsh
+    if set -q argv[1]; and string match -qr '^[0-9]+$' -- "$argv[1]"
+        set argv[1] "HEAD~$argv[1]"
+    end
+    command git show $argv
+end
+
 function gl
     set -l limit
     if set -q argv[1]; and string match -qr '^[0-9]+$' -- "$argv[1]"

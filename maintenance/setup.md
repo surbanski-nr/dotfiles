@@ -2973,6 +2973,9 @@ gl 10 --all
 gl 5 --author='Jan Kowalski'
 ```
 
+In Bash and Fish, `gsh` shows `HEAD`. A number selects an ancestor, so
+`gsh 1 --stat` runs `git show HEAD~1 --stat`. Other arguments go to Git.
+
 `gc 'message'` creates a commit from staged changes. `gca` amends the last
 commit with staged changes, preserving its message without opening an editor.
 `gca 'message'` also replaces the message. Neither shortcut runs `git add` or

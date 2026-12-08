@@ -89,11 +89,14 @@ Both flows expose tools through `~/dotfiles-releases/current/bin`.
 
 #### Selected configuration with bstow
 
-`bstow` links selected configuration files from this checkout into `$HOME`.
-On a new host with Bash, tmux and k9s installed, run from the checkout:
+Use `bstow` when you only want the configuration and manage your own tool
+installations. It symlinks selected configuration files from this checkout
+into `$HOME`.
+
+For example, you can link several configurations at once from the checkout.
 
 ```bash
-./bstow stow bash tmux k9s
+./bstow stow bash tmux k9s nvim2 kitty oh-my-posh
 ```
 
 #### Devcontainer image
@@ -167,5 +170,4 @@ bash scripts/install-validation-tool task
 ```
 
 `task validate` runs linters and local fixture tests, including in GitHub Actions.
-It works without Docker or LXD services and downloads a pinned Fish for the
-terminal tests through `validation.env`.
+It works without Docker or LXD services.

@@ -164,6 +164,10 @@ mkdir -p "$git_log_home"
     fail 'gl hid an invalid Git option'
   fi
 
+  [[ $(gsh) == "$(git show HEAD)" ]] || fail 'gsh did not show HEAD by default'
+  [[ $(gsh 1 --no-patch --format='%s | %an') == 'commit 5 | Log Author' ]] ||
+    fail 'gsh did not show the requested ancestor with the given format'
+
   export -f gl
   printf -v log_command '%q ' "$bash_executable" --noprofile --norc -c 'gl 1'
   color_output=$(
