@@ -7,6 +7,8 @@ repo_dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$repo_dir/scripts/setup-lib"
 test_root=$(mktemp -d)
 online_setup_script=$repo_dir/setup-system
+docker_setup_script=$repo_dir/setup-docker
+lxd_setup_script=$repo_dir/setup-lxd
 release_manager=$test_root/download/dotfiles-release
 
 cleanup() {
@@ -56,17 +58,24 @@ set -e
 [[ $wrong_arch_status -ne 0 ]] || fail 'setup-system accepted an unsupported architecture'
 [[ $wrong_arch_output == *'only Linux x86-64 is supported'* ]] ||
   fail 'setup-system did not report the unsupported architecture'
+lxd_skip_output=$(PATH="$test_root/wrong-arch" /bin/bash "$lxd_setup_script" 2>&1) ||
+  fail 'setup-lxd failed on an unsupported architecture'
+[[ $lxd_skip_output == *'warning:'* && $lxd_skip_output == *'skipping'* ]] ||
+  fail 'setup-lxd did not explain the unsupported architecture'
 
 fixture_bin=$test_root/fixture-bin
 package_log=$test_root/packages.log
 debian_release=$test_root/debian-os-release
 amazon_release=$test_root/amazon-os-release
 mkdir -p "$fixture_bin"
-for command_name in awk bash cat chmod cmp dirname env find grep id install ln mkdir mktemp mv readlink sed sleep tee timeout uname; do
+for command_name in awk bash cat chmod cmp dirname env find grep id ln mkdir mktemp mv readlink sed sleep tee timeout uname; do
   ln -s "$(command -v "$command_name")" "$fixture_bin/$command_name"
 done
 export TEST_DOCKER_COMMAND="$repo_dir/tests/fixtures/setup-system/docker-command"
 export TEST_FIXTURE_BIN="$fixture_bin"
+export TEST_DOCKER_PLUGIN_DIR="$test_root/cli-plugins"
+TEST_REAL_INSTALL=$(command -v install)
+export TEST_REAL_INSTALL
 printf 'ID=debian\nVERSION_ID=13\n' >"$debian_release"
 printf 'ID=amzn\nVERSION_ID=2023\n' >"$amazon_release"
 cat >"$fixture_bin/sudo" <<'EOF'
@@ -154,11 +163,20 @@ if [[ ${1:-} == install && " $* " == *' docker '* ]]; then
 fi
 EOF
 chmod 0755 "$fixture_bin/sudo" "$fixture_bin/apt-get" "$fixture_bin/dnf"
-for command_name in curl dpkg-query gpg groupadd rpm systemctl usermod; do
+for command_name in curl dpkg-query gpg groupadd install rpm sha256sum systemctl usermod; do
   ln -s "$repo_dir/tests/fixtures/setup-system/docker-command" "$fixture_bin/$command_name"
 done
 export TEST_DOCKER_LOG="$test_root/docker.log"
 export SETUP_SYSTEM_ETC_DIR="$test_root/etc"
+
+lxd_skip_output=$(PATH="$fixture_bin" SETUP_SYSTEM_OS_RELEASE_FILE="$amazon_release" \
+  "$lxd_setup_script" 2>&1) || fail 'setup-lxd failed on Amazon Linux'
+[[ $lxd_skip_output == *'warning:'* && $lxd_skip_output == *'skipping'* ]] ||
+  fail 'setup-lxd did not explain the unsupported OS'
+lxd_skip_output=$(PATH="$test_root/no-sudo" SETUP_SYSTEM_OS_RELEASE_FILE="$debian_release" \
+  /bin/bash "$lxd_setup_script" 2>&1) || fail 'setup-lxd failed with missing prerequisites'
+[[ $lxd_skip_output == *'warning: missing apt-get; skipping LXD setup'* ]] ||
+  fail 'setup-lxd did not report the missing package manager'
 
 if PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" \
   "$online_setup_script" extra >"$test_root/extra-online-argument.log" 2>&1; then
@@ -182,6 +200,9 @@ for _ in 1 2; do
 done
 [[ $(grep -c $'^apt-get\tupdate\t--error-on=any$' "$package_log") -eq 3 ]] ||
   fail 'release setup did not repeat OS index refreshes and refresh Docker only once'
+if grep -F -- '--no-install-recommends' "$package_log" >/dev/null; then
+  fail 'release host setup disabled recommended packages'
+fi
 [[ $(grep -c 'libevent-core-2.1-7t64' "$package_log") -eq 2 ]] ||
   fail 'release setup omitted libevent runtime'
 [[ $(grep -c 'libncursesw6' "$package_log") -eq 2 ]] ||
@@ -258,6 +279,7 @@ exec "$TEST_REAL_TIMEOUT" "${arguments[@]}"
 EOF
 chmod 0755 "$fixture_bin/timeout"
 unlink "$fixture_bin/docker"
+: >"$TEST_DOCKER_LOG"
 # The command is expanded by the shell inside the pseudo-terminal.
 # shellcheck disable=SC2016
 if ! printf '%s\n' \
@@ -275,8 +297,22 @@ if ! printf '%s\n' \
 fi
 grep -F 'host setup packages ready' "$test_root/package-tty.log" >/dev/null ||
   fail 'package installation stopped or timed out while using its terminal'
+[[ ! -e $fixture_bin/docker && ! -s $TEST_DOCKER_LOG ]] ||
+  fail 'setup-system accessed Docker on a host without a runtime'
 unlink "$fixture_bin/timeout"
 ln -s "$real_timeout" "$fixture_bin/timeout"
+
+: >"$package_log"
+PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" SETUP_SYSTEM_OS_RELEASE_FILE="$debian_release" \
+  "$docker_setup_script" >/dev/null
+[[ -L $fixture_bin/docker ]] || fail 'setup-docker did not install Docker on its own'
+if grep -F $'\tbuild-essential\t' "$package_log" >/dev/null; then
+  fail 'setup-docker installed unrelated host packages'
+fi
+for plugin in compose buildx; do
+  grep -Fx $'docker\t'"$plugin"$'\tversion' "$TEST_DOCKER_LOG" >/dev/null ||
+    fail "setup-docker did not check Docker $plugin"
+done
 
 for missing_command in pkill ps script; do
   mv "$fixture_bin/$missing_command" "$fixture_bin/$missing_command.saved"
@@ -338,11 +374,25 @@ done
 
 : >"$package_log"
 unlink "$fixture_bin/docker"
+: >"$TEST_DOCKER_LOG"
+if PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" TEST_DOCKER_BAD_PLUGIN_CHECKSUM=1 \
+  SETUP_SYSTEM_OS_RELEASE_FILE="$amazon_release" /bin/bash "$release_manager" setup >"$test_root/bad-plugin.log" 2>&1; then
+  fail 'Amazon release setup accepted an invalid Docker plugin checksum'
+fi
+grep -F 'Docker compose plugin download' "$test_root/bad-plugin.log" >/dev/null ||
+  fail 'Amazon release setup failed before downloading Docker Compose'
+[[ ! -e $TEST_DOCKER_PLUGIN_DIR && ! -e $fixture_bin/docker ]] ||
+  fail 'Amazon release setup installed Docker or its plugins despite a failed checksum'
 PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" \
   SETUP_SYSTEM_OS_RELEASE_FILE="$amazon_release" /bin/bash "$release_manager" setup >/dev/null
 grep -F $'\tjq\t' "$package_log" >/dev/null || fail 'Amazon runtime omitted jq'
 [[ $(grep -c $'^dnf\tinstall\t-y\tdocker$' "$package_log") -eq 1 ]] ||
   fail 'Amazon release setup did not install the distribution Docker package'
+for plugin in compose buildx; do
+  [[ -x $TEST_DOCKER_PLUGIN_DIR/docker-$plugin ]] || fail "Amazon release setup did not install Docker $plugin"
+  grep -Fx $'docker\t'"$plugin"$'\tversion' "$TEST_DOCKER_LOG" >/dev/null ||
+    fail "Amazon release setup did not check Docker $plugin"
+done
 : >"$package_log"
 for _ in 1 2; do
   PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" TEST_RPM_MINIMAL=1 \
@@ -500,31 +550,26 @@ for provider in docker.io containerd docker-ce; do
   : >"$TEST_DOCKER_LOG"
   conflict_output=$(PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" \
     TEST_DOCKER_CONFLICT="$provider" SETUP_SYSTEM_OS_RELEASE_FILE="$debian_release" \
-    "$online_setup_script" 2>&1)
-  [[ $conflict_output == *"skipping Docker setup (package $provider already present)"* &&
-    $conflict_output == *'host setup packages ready'* ]] ||
-    fail 'existing runtime blocked the rest of setup'
-  grep -F $'\tbuild-essential\t' "$package_log" >/dev/null || fail 'skip omitted ordinary setup packages'
+    "$docker_setup_script" 2>&1)
+  [[ $conflict_output == *"skipping Docker setup (package $provider already present)"* ]] ||
+    fail 'setup-docker did not report the existing runtime'
   if grep -Eq '^(curl|gpg|groupadd|usermod|systemctl|docker)' "$TEST_DOCKER_LOG"; then
     fail 'skip modified or probed the existing Docker installation'
   fi
-  if grep -F $'\tdocker-ce\t' "$package_log" >/dev/null; then
-    fail 'skip installed a new Docker provider'
-  fi
+  [[ ! -s $package_log ]] || fail 'skip invoked the package manager'
 done
 
 existing_output=$(PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" \
   TEST_DOCKER_CONFLICT=docker-ce SETUP_SYSTEM_OS_RELEASE_FILE="$amazon_release" \
-  "$online_setup_script" 2>&1)
-[[ $existing_output == *'skipping Docker setup (package docker-ce already present)'* &&
-  $existing_output == *'host setup packages ready'* ]] || fail 'Amazon setup blocked an existing Docker provider'
+  "$docker_setup_script" 2>&1)
+[[ $existing_output == *'skipping Docker setup (package docker-ce already present)'* ]] ||
+  fail 'Amazon setup did not report the existing Docker provider'
 
 ln -s "$TEST_DOCKER_COMMAND" "$fixture_bin/docker"
 : >"$TEST_DOCKER_LOG"
 existing_output=$(PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" \
-  SETUP_SYSTEM_OS_RELEASE_FILE="$debian_release" "$online_setup_script" 2>&1)
-[[ $existing_output == *'skipping Docker setup (command '* &&
-  $existing_output == *'host setup packages ready'* ]] || fail 'unpackaged Docker blocked setup'
+  SETUP_SYSTEM_OS_RELEASE_FILE="$debian_release" "$docker_setup_script" 2>&1)
+[[ $existing_output == *'skipping Docker setup (command '* ]] || fail 'setup-docker missed an unpackaged Docker'
 if grep -Eq '^(curl|gpg|groupadd|usermod|systemctl|docker)' "$TEST_DOCKER_LOG"; then
   fail 'skip modified or probed the unpackaged Docker installation'
 fi
@@ -537,7 +582,7 @@ for failed_command in curl gpg systemctl docker; do
   set +e
   failure_output=$(PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" \
     TEST_DOCKER_FAIL="$failed_command" SETUP_SYSTEM_OS_RELEASE_FILE="$debian_release" \
-    "$online_setup_script" 2>&1)
+    "$docker_setup_script" 2>&1)
   failure_status=$?
   set -e
   case $failed_command in
@@ -554,8 +599,8 @@ for failed_command in curl gpg systemctl docker; do
       expected_status=74
       ;;
   esac
-  [[ $failure_status -eq $expected_status && $failure_output != *'host setup packages ready'* ]] ||
-    fail "Docker $failed_command failure was hidden"
+  [[ $failure_status -eq $expected_status ]] ||
+    fail "Docker $failed_command returned $failure_status instead of $expected_status: $failure_output"
   cmp -s "$test_root/original-key" "$docker_key" || fail 'Docker failure corrupted the signing key'
   cmp -s "$test_root/original-source" "$docker_source" || fail 'Docker failure changed the repository'
 done
@@ -624,7 +669,7 @@ printf '# foreign Docker repository\n' >"$docker_source"
 [[ ! -L $fixture_bin/docker ]] || unlink "$fixture_bin/docker"
 set +e
 foreign_output=$(PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" \
-  SETUP_SYSTEM_OS_RELEASE_FILE="$debian_release" "$online_setup_script" 2>&1)
+  SETUP_SYSTEM_OS_RELEASE_FILE="$debian_release" "$docker_setup_script" 2>&1)
 foreign_status=$?
 set -e
 [[ $foreign_status -ne 0 && $foreign_output == *'existing Docker repository differs'* ]] ||
@@ -638,7 +683,6 @@ for role in runtime build; do
     fail "Docker host packages leaked into the $role profile"
   fi
 done
-
 setup_home=$test_root/setup-home
 mkdir -p "$setup_home/bin" "$setup_home/dotfiles-releases"
 printf 'private shell configuration\n' >"$setup_home/.bashrc"

@@ -100,6 +100,38 @@ def check_archive(home, environment):
     print('Shell history: locked rotation saves every archived record and imports respect archives')
 
 
+def check_migration(home, environment):
+    home.mkdir()
+    environment = dict(environment, HOME=str(home), XDG_STATE_HOME=str(home / 'state'))
+    source = home / '.histfile'
+    archives = home / '.histfile.d'
+    archives.mkdir()
+    old_archive = archives / 'history-example.hist'
+    old_archive.write_bytes(b'#1699999999\necho archived\n')
+    source.write_bytes(b"#1700000000\nprintf '%s' 'first\nsecond'\n")
+    target = home / 'state/bash/.histfile'
+    archive = target.parent / '.histfile.d/history-example.hist'
+    for _ in range(2):
+        run(script, 'migrate-bash', environment=environment)
+        assert target.read_bytes() == source.read_bytes()
+        assert archive.read_bytes() == old_archive.read_bytes()
+    assert target.stat().st_mode & 0o777 == 0o600
+    assert archive.parent.stat().st_mode & 0o777 == 0o700
+
+    fish_history = home / 'fish_history'
+    fish_history.write_bytes(b'- cmd: echo fish import\n  when: 1700000001\n')
+    run(script, 'fish-to-bash', '--fish-file', fish_history,
+        environment=dict(environment, DOTFILES_SHELL_HISTORY=str(target)))
+    changed_target = source.read_bytes() + b'#1700000001\necho fish import\n'
+    assert target.read_bytes() == changed_target
+    result = subprocess.run([script, 'migrate-bash'], env=environment,
+                            capture_output=True, timeout=15)
+    assert result.returncode != 0 and b'destination already contains different history' in result.stderr
+    assert target.read_bytes() == changed_target
+    assert b'fish import' not in source.read_bytes()
+    print('Shell history: Bash migration copies archives and preserves existing history')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='dotfiles-shell-history.') as directory:
         home = Path(directory)
@@ -109,3 +141,4 @@ if __name__ == '__main__':
         }
         check_import(home, environment)
         check_archive(home, environment)
+        check_migration(home / 'migration', environment)

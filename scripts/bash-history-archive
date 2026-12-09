@@ -9,7 +9,8 @@ die() {
 }
 
 [[ $# -le 1 ]] || die 'usage: bash-history-archive [HISTORY_FILE]'
-history_file=${1-${HISTFILE:-$HOME/.histfile}}
+default_history_file=${DOTFILES_SHELL_HISTORY:-$HOME/.histfile}
+history_file=${1-${HISTFILE:-$default_history_file}}
 [[ -n $history_file ]] || die 'history file must not be empty'
 [[ -e $history_file || -L $history_file ]] || exit 0
 

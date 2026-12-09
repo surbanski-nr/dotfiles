@@ -207,6 +207,8 @@ validate_scripts() {
     bstow
     dotfiles-release
     setup-asdf
+    setup-docker
+    setup-lxd
     setup-system
     setup-tools
     vim/setup
@@ -235,7 +237,7 @@ validate_scripts() {
   done
   for file in scripts/* tests/*_runner.sh tests/fixtures/*/* \
     tests/dotfiles_release/*_test.sh tests/setup_tools/*_test.sh \
-    bstow dotfiles-release vim/setup nvim2/.config/nvim2/tests/check_runner.sh; do
+    bstow dotfiles-release setup-docker setup-lxd vim/setup nvim2/.config/nvim2/tests/check_runner.sh; do
     [[ $file == scripts/*-lib ]] && continue
     [[ -x $file ]] || report_error "executable bit is missing: $file"
   done

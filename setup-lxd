@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: setup-lxd
+
+Install LXD for containers and virtual machines on Debian 13, Ubuntu 24.04
+or Ubuntu 26.04 when KVM is available. Leave existing LXD installations alone.
+Uses sudo for OS changes.
+EOF
+}
+
+existing_lxd() {
+  local package binary path
+
+  if [[ -d /snap/lxd/current || -d /var/lib/lxd || -d /var/snap/lxd/common/lxd ]]; then
+    return 0
+  fi
+  if [[ $(dpkg-query -W -f '${db:Status-Status}' lxd 2>/dev/null) == installed ]]; then
+    return 0
+  fi
+  package=$(dpkg-query -W -f '${db:Status-Status}' lxd-installer 2>/dev/null) || package=
+  for binary in lxd lxc; do
+    path=$(command -v "$binary") || continue
+    # Ubuntu cloud images ship installer stubs which can launch an install.
+    if [[ $package == installed && ( $path == "/sbin/$binary" || $path == "/usr/sbin/$binary" ) ]]; then
+      continue
+    fi
+    return 0
+  done
+  return 1
+}
+
+setup_lxd() {
+  local prerequisite lock_fd
+
+  if ! PLATFORM=$(system_detect_host 2>/dev/null) || [[ $PLATFORM == amzn:* ]]; then
+    system_warning 'LXD setup supports Debian 13, Ubuntu 24.04 and Ubuntu 26.04 on x86-64; skipping'
+    return
+  fi
+  for prerequisite in apt-get dpkg-query flock sh systemctl timeout; do
+    if ! command -v "$prerequisite" >/dev/null; then
+      system_warning "missing $prerequisite; skipping LXD setup"
+      return
+    fi
+  done
+  if existing_lxd; then
+    printf '%s: existing LXD installation found; skipping setup\n' "$SETUP_NAME"
+    return
+  fi
+  if ! timeout 10s systemctl show --property=Version --value >/dev/null 2>&1; then
+    system_warning 'systemd is unavailable; skipping LXD setup'
+    return
+  fi
+  ROOT_COMMAND=()
+  if ((EUID != 0)); then
+    if ! command -v sudo >/dev/null; then
+      system_warning 'missing sudo; skipping LXD setup'
+      return
+    fi
+    ROOT_COMMAND=(sudo --)
+  fi
+  if ! "${ROOT_COMMAND[@]}" sh -c 'test -c /dev/kvm && : <> /dev/kvm'; then
+    system_warning '/dev/kvm is unavailable; enable nested virtualization if this host is a VM. Skipping LXD setup.'
+    return
+  fi
+  system_setup_user LXD
+
+  # Keep the same lock inode for concurrent fresh installations.
+  "${ROOT_COMMAND[@]}" sh -c 'umask 022; touch /run/dotfiles-setup-lxd.lock'
+  exec {lock_fd}</run/dotfiles-setup-lxd.lock
+  flock -w 300 "$lock_fd" || { report_error 'timed out waiting for another LXD setup'; return; }
+  if existing_lxd; then
+    printf '%s: existing LXD installation found; skipping setup\n' "$SETUP_NAME"
+    return
+  fi
+
+  if ! command -v snap >/dev/null; then
+    "${ROOT_COMMAND[@]}" timeout --foreground --kill-after=5s 600s apt-get update --error-on=any
+    "${ROOT_COMMAND[@]}" timeout --foreground --kill-after=5s 600s env DEBIAN_FRONTEND=noninteractive \
+      apt-get install -y "${SYSTEM_DEBIAN_LXD_PREREQUISITE_PACKAGES[@]}"
+  fi
+  "${ROOT_COMMAND[@]}" timeout --kill-after=5s 120s snap wait system seed.loaded
+  "${ROOT_COMMAND[@]}" timeout --kill-after=5s 600s snap install lxd --channel="$SYSTEM_LXD_SNAP_CHANNEL"
+  "${ROOT_COMMAND[@]}" timeout --kill-after=5s 90s /snap/bin/lxd waitready --timeout=80
+  "${ROOT_COMMAND[@]}" timeout --kill-after=5s 120s /snap/bin/lxd init --auto --storage-backend=dir
+  "${ROOT_COMMAND[@]}" timeout --kill-after=5s 30s /snap/bin/lxc storage show local:default >/dev/null
+  "${ROOT_COMMAND[@]}" timeout --kill-after=5s 30s /snap/bin/lxc network show local:lxdbr0 >/dev/null
+  "${ROOT_COMMAND[@]}" usermod --append --groups lxd -- "$SETUP_USER"
+  printf '%s: LXD is ready. Log out and back in, then run lxc info.\n' "$SETUP_NAME"
+}
+
+case "$#:${1:-}" in
+  0:) ;;
+  1:-h | 1:--help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
+
+REPO_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/setup-lib
+source "$REPO_DIR/scripts/setup-lib"
+# shellcheck source=scripts/setup-system-lib
+source "$REPO_DIR/scripts/setup-system-lib"
+load_config "$REPO_DIR/system.env"
+
+SETUP_NAME=${0##*/}
+SETUP_WARNINGS=0
+setup_lxd

@@ -20,6 +20,7 @@ services:
       SSH_AUTH_SOCK: /run/ssh-agent
       TERM: xterm-256color
       COLORTERM: ${COLORTERM:-truecolor}
+      # DOTFILES_SHELL_HISTORY: /home/devcontainer/.local/state/bash/.histfile
     volumes:
       - type: volume
         source: home
@@ -34,6 +35,16 @@ services:
         target: /home/devcontainer/.local/share/tmux/resurrect
         bind:
           create_host_path: false
+      # - type: bind
+      #   source: ${XDG_STATE_HOME:-${HOME}/.local/state}/bash
+      #   target: /home/devcontainer/.local/state/bash
+      #   bind:
+      #     create_host_path: false
+      # - type: bind
+      #   source: ${XDG_DATA_HOME:-${HOME}/.local/share}/fish
+      #   target: /home/devcontainer/.local/share/fish
+      #   bind:
+      #     create_host_path: false
       - type: bind
         source: ${HOME}/bin
         target: /home/devcontainer/bin

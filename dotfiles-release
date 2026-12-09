@@ -13,10 +13,11 @@ Usage:
   dotfiles-release uninstall [RELEASE_ID]
   dotfiles-release set [--skip-health] RELEASE_ID
 
-setup prepares the host's OS prerequisites and Docker when absent, using sudo.
-It needs OS repositories for missing packages, never installs a release and
-leaves existing container runtimes unchanged. Network failures and timeouts
-are warnings; other installation/configuration errors stop setup.
+setup prepares the host's OS prerequisites and installs Docker with Compose
+and Buildx when absent, using sudo. It needs network access for missing
+packages and plugins, never installs a release and leaves existing container
+runtimes unchanged. Network failures and timeouts are warnings; other
+installation/configuration errors stop setup.
 verify checks archive safety, metadata, checksums and payload structure.
 It reads the platform from the archive and never installs or runs its tools.
 install prepares the release offline, checks its runtime and activates it.
@@ -42,7 +43,9 @@ setup_host() (
   system_validate_host
   SETUP_TEMP_DIR=$(mktemp -d)
   trap 'cleanup_path "$SETUP_TEMP_DIR"' EXIT
-  setup_system runtime
+  system_install_host_packages runtime
+  system_install_docker
+  system_verify_packages runtime
 )
 
 cleanup() {

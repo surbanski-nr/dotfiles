@@ -2,8 +2,9 @@
 
 The supported setup target is Linux x86-64 on Debian 13, Ubuntu 24.04,
 Ubuntu 26.04 or Amazon Linux 2023. Run the scripts as the intended ordinary
-user. In the connected workflow, run from the repository root; only
-`setup-system` uses `sudo`. Release host preparation uses `dotfiles-release setup`,
+user. In the connected workflow, run from the repository root. `setup-system`,
+`setup-docker` and `setup-lxd` use `sudo` for host changes.
+Release host preparation uses `dotfiles-release setup`,
 while payload installation and selection never use `sudo`.
 
 For repository maintenance, see [adding and removing tools](#adding-and-removing-tools)
@@ -329,16 +330,57 @@ shell-history.py bash-to-fish
 shell-history.py fish-to-bash
 ```
 
-The defaults are `$HISTFILE` if exported, otherwise `~/.histfile`, and Fish's
+For Bash, the script uses an exported `$HISTFILE` first, then
+`$DOTFILES_SHELL_HISTORY`, and finally `~/.histfile`. For Fish it uses the
 `fish_history` file. Use `--bash-file` or `--fish-file` to select a specific
-file, including an archive, or use an exported `fish_history` to select a
-named Fish history. Imports add commands missing from the destination and
-its archives. They keep timestamps and multiline commands when the destination
-can represent them. Entries without a known date get an epoch marker. The
-script reports skipped entries, such as Fish commands containing a line that
-Bash would parse as a timestamp. Imports into a live file coordinate with the
+file, including an archive. To select a
+named Fish history, export `fish_history`. Imports add commands missing from
+the destination and its archives. They keep timestamps and multiline commands
+when the destination can represent them. Entries without a known date get an
+epoch marker. The script reports skipped entries, such as Fish commands
+containing a line that Bash would parse as a timestamp. Imports coordinate with the
 dotfiles Bash history hook and Fish 4.1 or later. Close other writers when
 importing into a live file used by an older or unconfigured shell.
+
+### Share shell history with the host
+
+By default, both histories live in the container's HOME volume. To share
+history with Fish 4.1 or later on the host, create
+`${XDG_DATA_HOME:-$HOME/.local/share}/fish` with `mkdir -p -m 700` and
+uncomment the Fish history mount in `compose.yaml`. Fish then uses the host's
+`fish_history` file in both environments when using the default history name.
+
+To share Bash history with a host that uses the dotfiles Bash configuration,
+close its Bash sessions and run this from the checkout in Fish or another
+shell.
+
+```bash
+./scripts/shell-history.py migrate-bash
+```
+
+This prepares `${XDG_STATE_HOME:-$HOME/.local/state}/bash`, copies
+`~/.histfile` and its archives if present, and keeps the originals. It
+refuses to overwrite different files at the destination. Use `--bash-file`
+if you previously set a custom history path.
+
+Set `DOTFILES_SHELL_HISTORY` to the full path of the prepared Bash history
+file in the host environment before starting Bash. For example, with the
+default state directory, you can start a session from either Bash or Fish.
+
+```bash
+env DOTFILES_SHELL_HISTORY="$HOME/.local/state/bash/.histfile" bash --login
+```
+
+Uncomment both `DOTFILES_SHELL_HISTORY` and the Bash history mount in
+`compose.yaml` to use that file in the container. An unset or empty
+`DOTFILES_SHELL_HISTORY` defaults to `~/.histfile`.
+After enabling either shell, use `task devcontainer:up` to build the updated
+image and recreate the container. With a published image that includes the
+change, use `docker compose up -d --wait` with your usual host UID/GID settings.
+The directory mounts share the files, locks and archives and let rotation
+replace active history files atomically.
+Existing container history stays in the HOME volume. Save it separately first
+if you want to import it into the shared history.
 
 ### Restart after a host reboot
 
@@ -445,7 +487,7 @@ These commands assume Docker CE is installed from Docker's official APT
 repository. For a new host or an existing distribution `docker.io` installation,
 first follow Docker's [Debian](https://docs.docker.com/engine/install/debian/)
 or [Ubuntu](https://docs.docker.com/engine/install/ubuntu/) installation steps.
-`setup-system` installs Docker CE on a new host but deliberately keeps an
+`setup-docker` installs Docker CE on a new host but deliberately keeps an
 existing Docker installation, so it does not migrate `docker.io` for you.
 
 Install the rootless helper and user-session prerequisites:
@@ -945,27 +987,24 @@ To pull the runnable image, use the commit tag, the image index digest, or the
 
 ## Development VM host (LXD)
 
-LXD is optional host infrastructure. It is not installed by `setup-system` or
-listed in `system.env`, so ordinary online/offline installations and the
-development image do not depend on it. `task dev` runs virtual machines and
-requires `/dev/kvm`. When the host is itself a VM, its hypervisor must expose
-nested virtualization.
-
-On a new Debian or Ubuntu host, install LXD separately:
+The `task dev` workflow requires an initialized LXD installation. On a new
+Debian 13, Ubuntu 24.04 or Ubuntu 26.04 x86-64 host, run:
 
 ```bash
-test -c /dev/kvm
-sudo apt-get update
-sudo apt-get install -y snapd
-sudo snap install lxd --channel=5.21/stable
-sudo usermod --append --groups lxd "$(id -un)"
+./setup-lxd
 ```
 
+The script installs the LXD snap from the channel in `system.env`, initializes
+the `default` pool with the `dir` backend and the `lxdbr0` bridge, and adds the
+invoking user to the `lxd` group. The group grants root-equivalent access.
+The script skips installation with a warning if the host is unsupported or
+cannot open `/dev/kvm`. If the host is itself a VM, enable nested virtualization
+in its hypervisor.
+
 Log out and back in to apply group membership and the Snap executable path.
-Initialize a new LXD installation with the defaults used by the Taskfile:
+Check the installation and open a development VM:
 
 ```bash
-lxd init --auto --storage-backend=dir --storage-pool=default
 lxc info
 lxc storage list
 lxc network list
@@ -973,10 +1012,14 @@ bash scripts/install-validation-tool task
 ./bin/task dev
 ```
 
-For an existing LXD installation, use its configured project, storage pool and
-network. Pass `DEV_PROJECT`, `DEV_STORAGE` and `DEV_NETWORK` to the task when
-they differ from `default`, `default` and `lxdbr0`. Platform images and the
-default OS are configured in `platforms.env`.
+`setup-lxd` leaves an existing installation unchanged. Pass `DEV_PROJECT`,
+`DEV_STORAGE` and `DEV_NETWORK` to the task when your installation uses values
+other than `default`, `default` and `lxdbr0`. Platform images and the default OS
+are configured in `platforms.env`.
+
+When Docker starts before LXD, including after a reboot, Docker's forwarding
+policy can block outbound traffic from LXD guests. For hosts that run both,
+see the [LXD and Docker firewall notes](https://documentation.ubuntu.com/lxd/stable-5.21/howto/network_bridge_firewalld/#prevent-connectivity-issues-with-lxd-and-docker).
 
 `DEV_CPUS`, `DEV_MEMORY` and `DEV_DISK` at the top of `Taskfile.yml` set the
 resources for new VMs: 8 CPUs, 16 GiB RAM and an 80 GiB disk. Override them
@@ -1033,7 +1076,7 @@ root's password is locked in `/etc/shadow`; there is no default root password.
 The bootstrap writes `devvm ALL=(ALL) NOPASSWD: ALL` to
 `/etc/sudoers.d/dotfiles-dev`, so `devvm` can open a root shell with `sudo -i`.
 The VM runs a full guest OS, and `task dev` opens Bash as `devvm`.
-Docker installed by `setup-system` uses the regular system daemon; rootless
+Docker installed by `setup-docker` uses the regular system daemon; rootless
 Docker requires separate configuration.
 
 Remove a development VM, including its private guest HOME and disk, with:
@@ -1146,9 +1189,11 @@ the agent or rebooting requires adding them again. User lingering is not
 enabled automatically. Activation backs up a pre-existing `~/.ssh/config`;
 review it before relying on the managed host settings.
 
-Both deployment flows keep interactive Bash history in `~/.histfile`, outside
-the repository and release payloads. Before each prompt, synchronization takes
-`~/.histfile.lock` and uses `history -a` to append this shell's new commands.
+Both deployment flows default to `~/.histfile` for interactive Bash history.
+Set `DOTFILES_SHELL_HISTORY` in the shell environment to select a different
+file. The default path is outside the repository and release payloads. Before
+each prompt, synchronization takes `"$HISTFILE.lock"` and uses `history -a`
+to append this shell's new commands.
 After a successful save, `history -c` clears only the in-memory list and
 `history -r` reloads the shared file. This avoids missed or duplicated entries
 when several shells append between prompts, including after archiving. A
@@ -1172,14 +1217,14 @@ commands; they belong to the same shell, not to other users.
 No systemd service or timer is used for history. At the first prompt and then
 at most once every five minutes per shell, `scripts/bash-history-archive`
 checks the shared file under the same lock. At 90000 or more entries it archives
-the oldest 80000 into a private `~/.histfile.d/history-*.hist` file and leaves
-every remaining entry, including any threshold overshoot. Timestamps and
-multiline commands stay together. The archive is fully written and flushed
-before atomically replacing the live file. A failed check warns and lets
+the oldest 80000 into a private `history-*.hist` file under `"$HISTFILE.d"`
+and leaves every remaining entry, including any threshold overshoot.
+Timestamps and multiline commands stay together. The archive is fully written
+and flushed before atomically replacing the live file. A failed check warns and lets
 synchronization continue; an interruption between publication and replacement
 can leave duplicate entries in an archive, not lose their only copy. Archives
 are retained without an automatic expiry policy and do not appear in Up-arrow
-searches. Inspect them with `less ~/.histfile.d/history-*.hist`, or run a manual
+searches. Inspect them with `less "$HISTFILE.d"/history-*.hist`, or run a manual
 check with `bash "$DOTFILES/scripts/bash-history-archive" "$HISTFILE"`.
 
 The per-prompt archive trigger is only a Bash time comparison, not a file count.
@@ -1303,15 +1348,16 @@ lists commands each connected entry point requires before installation.
 Package names and command names are separate, since packages such as
 `diffutils` provide commands such as `cmp`. Amazon Linux's full GnuPG swap
 remains part of the connected installation procedure.
+Host setup and the offline builder share package lists. The builder stops on
+package-manager errors and passes `--no-install-recommends` to APT.
 
 The runtime role is the minimal OS baseline for running a prepared offline
 release, including OS-managed jq for JSON schema overlay merges. Normal setup
 inherits jq too; it is not a second bundled CLI. The build role adds compilers
-and libraries for disposable release builders. The setup role is the normal host setup: download and
-verification tools, interactive utilities such as mc, and
-headers for remaining asdf runtime builds and native project dependencies, plus
-Docker Engine for local containers and release builds. It is
-not a second release-builder role; builder-only packages stay out of it.
+and libraries for disposable release builders. The setup role adds download
+and verification tools, interactive utilities such as mc, and headers for
+remaining asdf runtime builds and native project dependencies. Use
+`./setup-docker` to prepare a Docker host for local containers and release builds.
 
 `TOOL_CHECKS` in `tools.env` maps command names to
 `release_metadata_field|version_arguments` for `setup-tools`, shell diagnostics
@@ -1402,14 +1448,17 @@ Python and hashed wheels independently of uv or any project.
 
 ### Docker
 
-When Docker is absent, both `./setup-system` and `dotfiles-release setup`
-install Docker Engine and enable and start its Docker and containerd systemd
-services. No extra Docker flag is needed. Debian and Ubuntu use Docker's
+When Docker is absent, both `./setup-docker` and `dotfiles-release setup`
+install Docker Engine, Compose and Buildx and enable and start the Docker and
+containerd systemd services. Use `./setup-docker` by itself to prepare a fresh
+devcontainer host.
+Debian and Ubuntu use Docker's
 [official apt repository](https://docs.docker.com/engine/install/debian/),
 including the Compose and Buildx plugins. Amazon Linux 2023 uses the
 [distribution's Docker package](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-docker.html)
-as recommended by AWS; it does not include those separate plugins. Docker
-packages use current repository candidates, like other OS packages.
+as recommended by AWS. On Amazon Linux, both entry points download the plugins
+from Docker's official GitHub releases, using the URLs and SHA-256 hashes in
+`system.env`. Docker OS packages use current repository candidates.
 
 For a new installation, the script adds the invoking ordinary user to the
 `docker` group, preserving existing groups. When invoked through `sudo`, it
@@ -1419,15 +1468,15 @@ root-equivalent access to the host. Log out and back in, then verify:
 
 ```bash
 docker info
-docker run --rm hello-world
+docker compose version
+docker buildx version
 ```
 
 The installer checks the local daemon through its Unix socket without pulling
 images. It does not open a TCP listener or modify Docker daemon settings.
 An existing Docker command or installed Docker/container runtime package makes
-the script skip Docker setup and continue with the other system packages. It
-does not change that installation's packages, services or user groups, and it
-does not require a working Docker daemon to complete setup. This includes a
+the scripts skip Docker setup without probing its daemon or changing packages,
+services or user groups. This includes a
 conflicting provider such as distribution Docker, Podman compatibility or a
 standalone containerd. Configure access to an existing runtime separately.
 For a regular local Docker daemon whose socket belongs to the `docker` group,
@@ -1453,7 +1502,7 @@ the shared conflict list is the union of their documented incompatible packages.
 Amazon Linux's conflict list is a local protection against replacing another
 provider, not an upstream Docker instruction.
 
-Full VM installations use systemd by default. Both package roles explicitly ensure
+Full VM installations use systemd by default. Both Docker installation paths ensure
 the `systemctl` prerequisite, then start the services; installing the package
 does not make a minimal container boot systemd. Use a VM for host setup.
 Disposable release builder/runtime images deliberately do not install Docker
@@ -1463,21 +1512,23 @@ CLI tool and needs a separately available container runtime.
 ### Reruns and recovery
 
 `setup-system` and `dotfiles-release setup` repeat the ordinary package-manager
-operation and skip Docker once it is present. OS package operations have a
+operation. `setup-docker` and `dotfiles-release setup` skip Docker once it is
+present. OS package operations have a
 600-second deadline, signing
 key downloads 120 seconds, Docker service startup 180 seconds and the local
 daemon check 30 seconds. Timed-out commands are killed after another five seconds.
-Host setup announces the package role and platform, names each apt/dnf
-operation before starting it and streams command output as it runs. APT setup
-runs `apt-get update` followed by `apt-get install` for the configured packages.
+Host setup names each apt/dnf operation before starting it and streams command
+output as it runs. APT setup runs `apt-get update` followed by `apt-get install`
+for the configured packages.
 Package commands ignore `SIGTTOU`, so restoring terminal settings cannot stop
 APT after its final `libc-bin` trigger when sudo owns the terminal's foreground
 process group. Terminal input remains available, including sudo's password prompt.
-Network/DNS/connection failures and timeouts are warnings, not fatal errors.
-The script continues independent steps, tries package installation even if
-an index refresh failed, and reports missing prerequisites after a network
-failure. It does not publish a Docker repository or install Docker when the
-signing key could not be downloaded. A warning summary replaces the "ready"
+`setup-docker` returns a failure status if a download or service check times out
+or encounters a network error. The package setup scripts report those failures
+as warnings, continue independent steps, try package installation even if
+an index refresh failed, and report missing prerequisites after a network
+failure. Docker setup requires a downloaded signing key before it adds the APT
+repository and installs Docker. A warning summary replaces the "ready"
 message, and setup exits successfully so other bootstrap steps can continue.
 Restore network access and rerun setup before using the prepared release.
 On Debian and Ubuntu, an interrupted package transaction can also leave dpkg
@@ -1533,7 +1584,7 @@ creates or reuses a single-node kind cluster with preview workloads and a
 private kubeconfig. Existing configuration and skin files are symlinked from
 the checkout; generated k9s data stays in a private profile outside it.
 Closing k9s leaves the cluster running. `task k9s:clean` removes the cluster and
-profile explicitly. Normal `./setup-system` provides Docker; log out and back
+profile explicitly. `./setup-docker` provides Docker; log out and back
 in before using it without sudo. `./setup-tools kubectl kind k9s` and offline
 releases provide the clients. Cluster creation and image downloads remain opt-in.
 
@@ -1947,7 +1998,8 @@ Platform selection and pinned image configuration live in `platforms.env`:
 `Taskfile.yml` forwards the chosen name to the scripts; it contains no platform
 map or image tags. VM resources such as CPU, memory, storage and network remain
 Task variables. Host installation support remains in `scripts/setup-system-lib`,
-`system.env` and `setup-system`. The builder, installer and validators share
+`system.env` and the `setup-system`, `setup-docker` and `setup-lxd` entry points.
+The builder, installer and validators share
 `system_validate_platform_name()` and `system_validate_release_host()` from
 `setup-system-lib`; the generated standalone manager includes that library.
 Supported OS identities are declared once there, separately from image pins
@@ -2001,7 +2053,7 @@ To add a future platform such as Ubuntu 28.04 or Debian 14:
    with the new `ID-VERSION_ID-x86_64` platform and `system_install_docker_repository()`
    for its Debian/Ubuntu repository suite. Review runtime, build and setup
    package roles and expected commands in `system.env` against the new
-   distribution, and update the supported-host help in `setup-system` and
+   distribution. Update the supported-host help in the setup scripts and
    the platform help in `scripts/build-dotfiles-release`.
    `system_validate_release_host()` derives the expected OS ID and version
    from the platform name, then checks `/etc/os-release` and x86-64.
@@ -2146,13 +2198,14 @@ Download the manager, matching platform archive and their `.sha256` files from
 the same GitHub release, then prepare the target while approved repositories
 are available. No repository checkout, separate config or helper file is needed.
 
-`dotfiles-release setup` installs the release's system prerequisites
-and Docker if absent, not its bundled tools or development packages.
-It still needs access to apt/dnf and, for a new Debian/Ubuntu Docker
-installation, Docker's repository. It detects the host OS without an archive
+`dotfiles-release setup` installs the release's system prerequisites and, when
+Docker is absent, Engine, Compose and Buildx. The bundled tools are installed
+by `dotfiles-release install`. Host setup needs access to apt/dnf and to Docker's
+package repository on Debian/Ubuntu or GitHub releases on Amazon Linux for a new
+Docker installation. It detects the host OS without an archive
 or platform argument and never installs or activates a release. The connected
 `setup-system` entry point uses the same `scripts/setup-system-lib` with its
-broader normal-host package set; there is no copied offline implementation.
+broader normal-host package set. `setup-docker` shares the Docker installer.
 Neither selects a tool list: `setup-tools` selects `TOOLS`, and the builder selects
 `OFFLINE_RELEASE_TOOLS`. The archive retains the metadata key `OFFLINE_RELEASE_TOOLS`.
 It lists the complete selection, including Git plugins; the installer never

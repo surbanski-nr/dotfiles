@@ -289,6 +289,7 @@ run_shell "$no_backup" '
   HISTFILE=$HOME/full-history
   _DOTFILES_HISTORY_NEXT_CHECK=$((SECONDS + 300))
   if _dotfiles_history_sync; then exit 1; fi
+  DOTFILES_SHELL_HISTORY="$HOME/recovered history"
   source "$TEST_HISTORY_LIBRARY" "$TEST_ARCHIVER"
   history -s "command written after disk recovery"
   if _dotfiles_history_sync; then exit 1; fi
@@ -299,6 +300,8 @@ run_shell "$no_backup" '
 '
 grep -q 'command awaiting available recovery storage' "$no_backup/memory-before-backup" ||
   fail 'failed recovery storage discarded the only memory copy'
+grep -qx 'command written after disk recovery' "$no_backup/recovered history" ||
+  fail 'reloading Bash history did not select the configured history file'
 mapfile -t copies < <(find "$no_backup" -maxdepth 1 -name '.histfile-unsaved.*' -type f)
 [[ ${#copies[@]} -eq 1 ]] || fail 'recovered storage did not preserve the earlier memory history'
 for entry in 'command awaiting available recovery storage' 'command written after disk recovery'; do

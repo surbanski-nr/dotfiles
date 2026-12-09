@@ -7,8 +7,8 @@ usage() {
 Usage: setup-system
 
 Install normal host packages for setup-tools and setup-asdf on Debian 13,
-Ubuntu 24.04, Ubuntu 26.04 or Amazon Linux 2023. Install Docker when absent;
-leave existing container runtimes unchanged. Uses sudo for OS changes.
+Ubuntu 24.04, Ubuntu 26.04 or Amazon Linux 2023. Uses sudo for OS changes.
+For Docker, run setup-docker separately.
 Network failures and timeouts are warnings; other errors stop setup.
 For a prepared release, use dotfiles-release setup instead.
 EOF
@@ -20,7 +20,8 @@ main() {
   SETUP_WARNINGS=0
   SETUP_TEMP_DIR=$(mktemp -d)
   trap 'find "$SETUP_TEMP_DIR" -depth -delete' EXIT
-  setup_system setup
+  system_install_host_packages setup
+  system_verify_packages setup
 }
 
 case ${1:-} in

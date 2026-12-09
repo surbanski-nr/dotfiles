@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: setup-docker
+
+Install Docker Engine, Compose and Buildx for the dotfiles devcontainer on
+Debian 13, Ubuntu 24.04, Ubuntu 26.04 or Amazon Linux 2023.
+Leave existing container runtimes alone.
+Uses sudo for OS changes.
+EOF
+}
+
+case "$#:${1:-}" in
+  0:) ;;
+  1:-h | 1:--help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
+
+REPO_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/setup-lib
+source "$REPO_DIR/scripts/setup-lib"
+# shellcheck source=scripts/setup-system-lib
+source "$REPO_DIR/scripts/setup-system-lib"
+load_config "$REPO_DIR/system.env"
+
+SETUP_NAME=${0##*/}
+SETUP_WARNINGS=0
+system_validate_host
+SETUP_TEMP_DIR=$(mktemp -d)
+trap 'cleanup_path "$SETUP_TEMP_DIR"' EXIT
+system_install_docker
+((SETUP_WARNINGS == 0))

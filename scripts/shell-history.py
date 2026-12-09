@@ -104,6 +104,12 @@ def replace_file(path, data):
             temporary.unlink(missing_ok=True)
 
 
+def check_archive_directory(directory):
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+        raise ValueError(f'expected an owned archive directory: {directory}')
+
+
 def save_fish(path, records):
     filesystem = subprocess.check_output(['stat', '-f', '-c', '%t', '--', path.parent], timeout=2)
     if filesystem.strip() in FISH_REMOTE_FS:
@@ -111,9 +117,7 @@ def save_fish(path, records):
     if len(records) >= FISH_ROTATE_AT:
         directory = Path(f'{path}.d')
         directory.mkdir(mode=0o700, exist_ok=True)
-        info = directory.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
-            raise ValueError(f'expected an owned archive directory: {directory}')
+        check_archive_directory(directory)
         directory.chmod(0o700)
         stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
         archive = directory / f'history-{stamp}-{uuid4().hex}.fish'
@@ -184,6 +188,47 @@ def merge(source, target, into_fish):
         print(f'Skipped {skipped} entries that the destination format cannot represent', file=sys.stderr)
 
 
+def needs_copy(target, data):
+    if not target.exists() and not target.is_symlink():
+        return True
+    if read_file(target) != data:
+        raise ValueError(f'destination already contains different history: {target}')
+    return False
+
+
+def migrate_bash(source, target):
+    if source.resolve() == target.resolve():
+        raise ValueError('source and target must be different files')
+    source_archives = Path(f'{source}.d')
+    target_archives = Path(f'{target}.d')
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with history_lock(source, fish=False), history_lock(target, fish=False):
+        data = read_file(source.resolve(), missing_ok=True)
+        copy_live = needs_copy(target, data)
+        if source_archives.exists() or source_archives.is_symlink():
+            check_archive_directory(source_archives)
+            target_archives.mkdir(mode=0o700, exist_ok=True)
+            check_archive_directory(target_archives)
+            for archive in source_archives.glob('history-*.hist'):
+                archive_data = read_file(archive)
+                destination = target_archives / archive.name
+                if needs_copy(destination, archive_data):
+                    replace_file(destination, archive_data)
+        if copy_live:
+            replace_file(target, data)
+    print(f'Bash history is ready at {target}. The original files were kept.')
+
+
+def shared_bash_file():
+    state_home = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
+    return state_home / 'bash/.histfile'
+
+
+def default_bash_file():
+    history = os.environ.get('HISTFILE') or os.environ.get('DOTFILES_SHELL_HISTORY')
+    return Path(history) if history else Path.home() / '.histfile'
+
+
 def default_fish_file():
     name = os.environ.get('fish_history', 'fish')
     if not re.fullmatch(r'\w+', name):
@@ -193,17 +238,21 @@ def default_fish_file():
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Archive Fish history or import saved shell history.')
-    parser.add_argument('action', choices=('bash-to-fish', 'fish-to-bash', 'archive-fish'))
-    parser.add_argument('--bash-file', type=Path, help='Bash history file (default: $HISTFILE or ~/.histfile)')
+    parser = argparse.ArgumentParser(description='Import, archive or migrate shell history.')
+    parser.add_argument('action', choices=('bash-to-fish', 'fish-to-bash', 'archive-fish', 'migrate-bash'))
+    parser.add_argument('--bash-file', type=Path, help='Bash history file (migration source defaults to ~/.histfile)')
     parser.add_argument('--fish-file', type=Path, help='Fish history file (default: current Fish history name)')
     args = parser.parse_args()
     try:
+        if args.action == 'migrate-bash':
+            source = args.bash_file or Path.home() / '.histfile'
+            migrate_bash(source.expanduser(), shared_bash_file().expanduser())
+            return 0
         fish = (args.fish_file or default_fish_file()).expanduser()
         if args.action == 'archive-fish':
             archive_fish(fish)
         else:
-            bash = (args.bash_file or Path(os.environ.get('HISTFILE') or Path.home() / '.histfile')).expanduser()
+            bash = (args.bash_file or default_bash_file()).expanduser()
             if args.action == 'bash-to-fish':
                 merge(bash, fish, into_fish=True)
             else:
@@ -211,7 +260,7 @@ def main():
     except BlockingIOError:
         if args.action == 'archive-fish':
             return 0  # Another shell is writing. A later prompt checks again.
-        print('shell-history.py: history lock is busy, retry the import', file=sys.stderr)
+        print('shell-history.py: history lock is busy, retry the command', file=sys.stderr)
         return 1
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f'shell-history.py: {error}', file=sys.stderr)

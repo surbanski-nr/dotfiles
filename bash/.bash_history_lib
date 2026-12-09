@@ -3,7 +3,7 @@
 HISTSIZE=100000
 # Bash truncates files by lines, not entries. Only the archiver trims this file.
 HISTFILESIZE=-1
-HISTFILE="$HOME/.histfile"
+HISTFILE="${DOTFILES_SHELL_HISTORY:-$HOME/.histfile}"
 HISTTIMEFORMAT='%F %T '
 HISTCONTROL=ignoreboth:erasedups
 shopt -s histappend histverify

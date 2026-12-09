@@ -104,7 +104,17 @@ install_build_packages() {
   if ! declare -p SYSTEM_RUNTIME_PACKAGES >/dev/null 2>&1; then
     load_config "$builder_script_dir/../system.env" || return
   fi
-  install_system_packages "$platform" "$role" true
+  system_package_list "$platform" "$role" || return
+  case $platform in
+    debian-*-x86_64 | ubuntu-*-x86_64)
+      env DEBIAN_FRONTEND=noninteractive apt-get update --error-on=any || return
+      env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        "${SETUP_SYSTEM_PACKAGES[@]}"
+      ;;
+    amzn-2023-x86_64)
+      dnf install -y --allowerasing "${SETUP_SYSTEM_PACKAGES[@]}"
+      ;;
+  esac
 }
 
 prepare_release_artifact() {

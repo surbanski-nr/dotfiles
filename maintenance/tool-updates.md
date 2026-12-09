@@ -98,6 +98,7 @@ Prepare the actual candidate inside the VM, using the normal installers:
 
 ```bash
 ./setup-system
+./setup-docker
 ./setup-tools
 ./setup-asdf
 
@@ -539,7 +540,7 @@ reopening the task reuses it. Cleanup refuses to run while that preview is open.
 Read-only mode is a UI guard, not an RBAC or filesystem sandbox.
 
 Have Task, kubectl, kind, k9s and a running local Docker Engine available first.
-`docker info` must succeed for the intended user. Normal `./setup-system`
+`docker info` must succeed for the intended user. `./setup-docker`
 installs and starts Docker and adds the invoking user to its group; log out and
 back in afterward. See the [Docker setup notes](setup.md#docker).
 `./setup-tools kubectl kind k9s` provides the clients. The preview task does not

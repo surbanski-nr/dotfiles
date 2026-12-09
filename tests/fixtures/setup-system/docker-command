@@ -23,7 +23,10 @@ case $command_name in
     while (($#)); do
       case $1 in
         --output)
-          printf 'fixture Docker signing key\n' >"$2"
+          case ${2##*/} in
+            docker-compose | docker-buildx) printf 'fixture Docker plugin\n' >"$2" ;;
+            *) printf 'fixture Docker signing key\n' >"$2" ;;
+          esac
           exit 0
           ;;
         *)
@@ -32,6 +35,20 @@ case $command_name in
       esac
     done
     exit 1
+    ;;
+  sha256sum)
+    [[ ${TEST_DOCKER_BAD_PLUGIN_CHECKSUM:-0} == 0 ]] || exit 1
+    read -r digest path
+    [[ $digest =~ ^[[:xdigit:]]{64}$ && $(<"$path") == 'fixture Docker plugin' ]]
+    ;;
+  install)
+    arguments=("$@")
+    for index in "${!arguments[@]}"; do
+      if [[ ${arguments[index]} == /usr/local/lib/docker/cli-plugins ]]; then
+        arguments[index]=$TEST_DOCKER_PLUGIN_DIR
+      fi
+    done
+    exec "$TEST_REAL_INSTALL" "${arguments[@]}"
     ;;
   dpkg-query)
     [[ ${*: -1} == "${TEST_DOCKER_CONFLICT:-}" ]] || exit 1

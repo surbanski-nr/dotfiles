@@ -51,7 +51,7 @@ bash ./dotfiles-release uninstall dotfiles-COMMIT
 `health [ID]` checks an installed release and, for `current`, its configuration links.
 
 #### Online package
-Alternatively on a machine with full internet access clone the repository and run below setup scripts. Only `setup-system` uses `sudo`:
+On a machine with full internet access, clone the repository and run the setup scripts below. `setup-system` uses `sudo` to install host packages.
 
 ```bash
 mkdir -p "$HOME/github.com/surbanski"
@@ -63,7 +63,6 @@ Continue the installation from the checkout:
 
 ```bash
 ./setup-system
-newgrp docker
 ./setup-tools
 ./setup-asdf
 ./dotfiles-release set online
@@ -73,10 +72,6 @@ hash -r
 nvim --headless '+Nvim2ToolsInstallSync' '+qa!'
 dotfiles-check
 ```
-
-`newgrp` opens a new shell with the updated group membership. Alternatively, log
-out and back in. The later `source "$HOME/.bashrc"` and `hash -r` refresh shell
-configuration and command lookup.
 
 `setup-tools` installs the Neovim executable and other CLI tools.
 `Nvim2ToolsInstallSync` separately installs the configured Mason tools
@@ -105,6 +100,15 @@ Another option is to run the development environment from inside a docker contai
 Compose in this repository runs it, with its own HOME
 and the host's `~/work` mounted at the same absolute path, shared host bin overrides and SSH agent,
 and access to the host Docker socket (remove the mount if you don't want to run containers from that devcontainer).
+
+Set up a new Docker host from the checkout:
+
+```bash
+./setup-docker
+newgrp docker
+```
+
+`newgrp` opens a shell with the new group membership. You can also log out and back in.
 
 Run these commands beside `compose.yaml` on the host to unlock a key and start the container with
 your host UID/GID and access to both sockets:

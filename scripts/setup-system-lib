@@ -39,33 +39,40 @@ system_validate_release_host() {
   }
 }
 
-setup_system() {
-  local package_role=$1
+system_detect_host() {
+  local os_release_file=${SETUP_SYSTEM_OS_RELEASE_FILE:-/etc/os-release} ID='' VERSION_ID=''
 
-  printf '%s: preparing %s packages on %s\n' "$SETUP_NAME" "$package_role" "$PLATFORM"
-  install_system_packages "$PLATFORM" "$package_role" false system_setup_package_command
-  system_install_docker
-  system_verify_packages "$package_role"
-  if ((SETUP_WARNINGS > 0)); then
-    printf '%s: completed with %s warnings; host preparation may be incomplete. Rerun when network access is available.\n' "$SETUP_NAME" "$SETUP_WARNINGS" >&2
-  fi
+  [[ $(uname -s) == Linux ]] || { report_error 'only Linux is supported'; return; }
+  [[ $(uname -m) == x86_64 ]] || { report_error 'only Linux x86-64 is supported'; return; }
+  [[ -r $os_release_file ]] || { report_error "cannot read $os_release_file"; return; }
+  # shellcheck disable=SC1090
+  source "$os_release_file" || return
+  system_validate_platform_name "${ID:-}-${VERSION_ID:-}-x86_64" || return
+  printf '%s:%s\n' "$ID" "$VERSION_ID"
 }
 
 system_validate_host() {
-  local os_release_file=${SETUP_SYSTEM_OS_RELEASE_FILE:-/etc/os-release}
-
-  [[ $(uname -s) == Linux ]] || report_error 'only Linux is supported'
-  [[ $(uname -m) == x86_64 ]] || report_error 'only Linux x86-64 is supported'
-  [[ -r $os_release_file ]] || report_error "cannot read $os_release_file"
-  # shellcheck disable=SC1090
-  source "$os_release_file"
-  system_validate_platform_name "${ID:-}-${VERSION_ID:-}-x86_64" || return
-  PLATFORM="$ID:$VERSION_ID"
+  PLATFORM=$(system_detect_host) || return
   ROOT_COMMAND=()
   if ((EUID != 0)); then
-    command -v sudo >/dev/null 2>&1 || report_error 'required command is missing: sudo'
+    require_command sudo || return
     ROOT_COMMAND=(sudo --)
   fi
+}
+
+system_setup_user() {
+  local runtime=$1 user_id
+  if ((EUID == 0)); then
+    SETUP_USER=${SUDO_USER:-}
+    if [[ -z $SETUP_USER ]]; then
+      report_error "run $runtime installation as the intended ordinary user, directly or through sudo"
+      return
+    fi
+  else
+    SETUP_USER=$(id -un)
+  fi
+  user_id=$(id -u -- "$SETUP_USER") || { report_error "unknown setup user: $SETUP_USER"; return; }
+  [[ $user_id != 0 ]] || report_error "$runtime installation needs an ordinary user for group membership"
 }
 
 system_warning() {
@@ -185,27 +192,45 @@ system_install_docker_repository() {
   "${ROOT_COMMAND[@]}" install -m 0644 "$stage/docker.sources" "$source_file" || exit
 }
 
+system_install_amazon_docker_plugins() {
+  local plugin name url digest
+  local plugins_dir=/usr/local/lib/docker/cli-plugins
+  local -a staged=()
+
+  require_command curl || exit 1
+  for plugin in compose buildx; do
+    name=docker-$plugin
+    if [[ -e $plugins_dir/$name || -L $plugins_dir/$name ]]; then
+      continue
+    fi
+    IFS='|' read -r url digest <<<"${SYSTEM_AMZN_DOCKER_PLUGINS[$plugin]}"
+    system_setup_command "Docker $plugin plugin download" \
+      curl --fail --silent --show-error --location --max-time 120 \
+      "$url" --output "$SETUP_TEMP_DIR/$name" || return
+    printf '%s  %s\n' "$digest" "$SETUP_TEMP_DIR/$name" | sha256sum --check --strict || exit 1
+    staged+=("$SETUP_TEMP_DIR/$name")
+  done
+  if ((${#staged[@]} > 0)); then
+    "${ROOT_COMMAND[@]}" install -m 0755 -d "$plugins_dir" || exit
+    "${ROOT_COMMAND[@]}" install -m 0755 -t "$plugins_dir" -- "${staged[@]}" || exit
+  fi
+}
+
 system_install_docker() {
-  local existing user_id prerequisite
+  local existing prerequisite plugin
   local -a prerequisites=(systemctl)
   if existing=$(system_existing_docker); then
     printf '%s: skipping Docker setup (%s already present); leaving packages, services and user groups unchanged\n' "$SETUP_NAME" "$existing"
     return 0
   fi
-  if ((EUID == 0)); then
-    SETUP_USER=${SUDO_USER:-}
-    [[ -n $SETUP_USER ]] || report_error 'run Docker installation as the intended ordinary user, directly or through sudo'
-  else
-    SETUP_USER=$(id -un)
-  fi
-  user_id=$(id -u -- "$SETUP_USER") || report_error "unknown setup user: $SETUP_USER"
-  [[ $user_id != 0 ]] || report_error 'Docker installation needs an ordinary user for group membership'
+  system_setup_user Docker || return
 
   case $PLATFORM in
     debian:* | ubuntu:*)
       prerequisites+=(curl gpg)
       if ! command -v curl >/dev/null || ! command -v gpg >/dev/null ||
         ! command -v systemctl >/dev/null; then
+        system_setup_package_command env DEBIAN_FRONTEND=noninteractive apt-get update --error-on=any
         system_setup_command 'Docker prerequisites' "${ROOT_COMMAND[@]}" \
           timeout --foreground --kill-after=5s 600s \
           env --ignore-signal=TTOU LC_ALL=C DEBIAN_FRONTEND=noninteractive \
@@ -228,6 +253,7 @@ system_install_docker() {
         apt-get install -y "${SYSTEM_DEBIAN_DOCKER_PACKAGES[@]}" || return 0
       ;;
     amzn:2023)
+      system_install_amazon_docker_plugins || return 0
       if ! command -v systemctl >/dev/null; then
         system_setup_command 'Docker prerequisites' "${ROOT_COMMAND[@]}" \
           timeout --foreground --kill-after=5s 600s env --ignore-signal=TTOU LC_ALL=C \
@@ -247,6 +273,9 @@ system_install_docker() {
   system_setup_command 'Docker daemon check' "${ROOT_COMMAND[@]}" \
     timeout --kill-after=5s 30s env LC_ALL=C \
     docker --host unix:///var/run/docker.sock info || return 0
+  for plugin in compose buildx; do
+    system_setup_command "Docker $plugin check" timeout --kill-after=5s 30s docker "$plugin" version || return 0
+  done
 }
 
 system_verify_packages() {
@@ -266,7 +295,10 @@ system_verify_packages() {
       report_error "package installation did not provide $command_name"
     fi
   done
-  ((SETUP_WARNINGS == 0)) || return 0
+  if ((SETUP_WARNINGS > 0)); then
+    printf '%s: completed with %s warnings; host preparation may be incomplete. Rerun when network access is available.\n' "$SETUP_NAME" "$SETUP_WARNINGS" >&2
+    return 0
+  fi
   if [[ $package_role == setup ]]; then
     printf '%s: host setup packages ready on %s\n' "$SETUP_NAME" "$PLATFORM"
   else
@@ -315,34 +347,26 @@ system_package_list() {
   )
 }
 
-install_system_packages() {
-  local platform=$1 role=$2 no_recommends=$3
-  shift 3
-  # The prefix may be a privilege command or the host's best-effort runner.
-  local -a command_prefix=("$@")
-  local -a install_args=(install -y)
+system_install_host_packages() {
+  local role=$1
 
-  system_package_list "$platform" "$role" || return
-  case $platform in
-    debian:* | ubuntu:* | debian-*-x86_64 | ubuntu-*-x86_64)
-      [[ $no_recommends != true ]] || install_args+=(--no-install-recommends)
-      "${command_prefix[@]}" env DEBIAN_FRONTEND=noninteractive apt-get update --error-on=any || return
-      "${command_prefix[@]}" env DEBIAN_FRONTEND=noninteractive apt-get \
-        "${install_args[@]}" "${SETUP_SYSTEM_PACKAGES[@]}"
+  system_package_list "$PLATFORM" "$role" || return
+  case $PLATFORM in
+    debian:* | ubuntu:*)
+      system_setup_package_command env DEBIAN_FRONTEND=noninteractive apt-get update --error-on=any
+      system_setup_package_command env DEBIAN_FRONTEND=noninteractive apt-get \
+        install -y "${SETUP_SYSTEM_PACKAGES[@]}"
       ;;
-    amzn:2023 | amzn-2023-x86_64)
+    amzn:2023)
       if [[ $role == setup ]]; then
         if rpm -q gnupg2-minimal >/dev/null 2>&1; then
-          "${command_prefix[@]}" dnf swap -y gnupg2-minimal gnupg2 || return
+          system_setup_package_command dnf swap -y gnupg2-minimal gnupg2
         else
-          "${command_prefix[@]}" dnf install -y gnupg2 || return
+          system_setup_package_command dnf install -y gnupg2
         fi
       fi
-      "${command_prefix[@]}" dnf install -y --allowerasing \
+      system_setup_package_command dnf install -y --allowerasing \
         "${SETUP_SYSTEM_PACKAGES[@]}"
-      ;;
-    *)
-      report_error "unsupported system package platform: $platform"
       ;;
   esac
 }
