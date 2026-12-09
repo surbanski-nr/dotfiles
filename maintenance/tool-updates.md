@@ -841,8 +841,8 @@ Run `task validate`, build the matching platform package and qualify its
 offline install and full CI qualification before deploying.
 
 ```bash
-KUBECTL_VERSION=1.34.12 kubectl version --client
-HELM_VERSION=3.21.0 helm version --short
+KUBECTL_VERSION=1.34.13 kubectl version --client
+HELM_VERSION=3.22.2 helm version --short
 unset KUBECTL_VERSION HELM_VERSION
 ```
 
@@ -851,7 +851,7 @@ A missing selection fails rather than downloading or using asdf. Whole-release
 a shell override stays set until you unset it, so it must also exist there.
 
 The offline Helm launcher accepts bare versions and one leading `v`. Its
-default stays `4.3.0`; `3.21.0` is available for NetReveal.
+default and only bundled version is `3.22.2`.
 Connected setup still selects direct links and does not implement
 environment-based version selection.
 
@@ -915,8 +915,8 @@ the multi-version case in `setup-tools`. Run a version-qualified executable
 temporarily, or put the required version first and rerun setup:
 
 ```bash
-"$HOME/dotfiles-releases/online/bin/kubectl-1.27.11" version --client
-"$HOME/dotfiles-releases/online/bin/helm-3.21.0" version --short
+"$HOME/dotfiles-releases/online/bin/kubectl-1.31.14" version --client
+"$HOME/dotfiles-releases/online/bin/helm-3.22.2" version --short
 ./setup-tools kubectl helm
 ```
 

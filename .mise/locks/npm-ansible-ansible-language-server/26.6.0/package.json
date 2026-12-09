@@ -2,6 +2,6 @@
   "name": "mise-npm-install",
   "private": true,
   "dependencies": {
-    "@ansible/ansible-language-server": "1.2.3"
+    "@ansible/ansible-language-server": "26.6.0"
   }
 }

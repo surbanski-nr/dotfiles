@@ -705,22 +705,29 @@ upstream archive as the Krew index.
 
 Mise supports several installed versions of one tool. The first entry in its
 TOML array is the default. Keep the retained kubectl versions aligned with
-`tools.env`: 1.36.0, 1.34.12 and 1.27.11. The devcontainer bundles only Helm
-3.21.0. The host packages bundle both versions and default to Helm 4.3.0.
-The 2.4.0 record in `tools.env` belongs to the separate `helm-schema` plugin.
+`tools.env`: 1.37.4, 1.34.13 and 1.31.14. With a one-minor version skew
+in either direction, these clients cover API servers from 1.30 through 1.38.
+See the [Kubernetes version skew policy](https://kubernetes.io/releases/version-skew-policy/#kubectl).
+
+Host installations and the devcontainer use Helm 3.22.2.
+The 2.6.1 record in `tools.env` belongs to the separate `helm-schema` plugin.
+
+The image applies Debian package updates at build time. Mise builds actionlint,
+kubeconform, kubectx, kubens and yamlfmt from their pinned releases with the
+image's Go toolchain so these binaries pick up Go standard library fixes.
 
 Inside the container, select an installed version explicitly for one command:
 
 ```bash
-mise exec kubectl@1.34.12 -- kubectl version --client
-mise exec helm@3.21.0 -- helm version --short
+mise exec kubectl@1.34.13 -- kubectl version --client
+mise exec helm@3.22.2 -- helm version --short
 ```
 
 To save a personal default for future shells and container recreations:
 
 ```bash
-mise use --global kubectl@1.34.12
-mise use --global helm@3.21.0
+mise use --global kubectl@1.34.13
+mise use --global helm@3.22.2
 ```
 
 Mise saves these choices in `~/.config/mise/config.toml`, inside the named HOME
@@ -733,7 +740,7 @@ A project's `mise.toml` takes priority over global defaults. To force a version
 even in projects with their own configuration:
 
 ```bash
-mise use --override kubectl@1.34.12
+mise use --override kubectl@1.34.13
 ```
 
 That selection is saved in `~/.config/mise/config.override.toml`. Remove your
@@ -756,8 +763,8 @@ mise ls --current kubectl
 Or select it for commands in the current Fish session, including a tmux pane:
 
 ```fish
-set -gx MISE_KUBECTL_VERSION 1.34.12
-set -gx MISE_HELM_VERSION 3.21.0
+set -gx MISE_KUBECTL_VERSION 1.34.13
+set -gx MISE_HELM_VERSION 3.22.2
 # Restore the image defaults:
 set -e MISE_KUBECTL_VERSION
 set -e MISE_HELM_VERSION
@@ -1376,8 +1383,8 @@ You can select just those tools:
 
 ```bash
 ./setup-tools kubectl helm
-"$HOME/dotfiles-releases/online/bin/kubectl-1.27.11" version --client
-"$HOME/dotfiles-releases/online/bin/helm-3.21.0" version --short
+"$HOME/dotfiles-releases/online/bin/kubectl-1.31.14" version --client
+"$HOME/dotfiles-releases/online/bin/helm-3.22.2" version --short
 ```
 
 Versioned installations remain in `online/tools`. For each requested tool, setup
@@ -1393,7 +1400,7 @@ version. For a temporary change, point the link at an already installed version:
 
 ```bash
 readlink -- "$HOME/dotfiles-releases/online/bin/kubectl"
-ln -sfn -- ../tools/bin/kubectl-1.27.11 "$HOME/dotfiles-releases/online/bin/kubectl"
+ln -sfn -- ../tools/bin/kubectl-1.31.14 "$HOME/dotfiles-releases/online/bin/kubectl"
 kubectl version --client
 ```
 
@@ -1406,7 +1413,9 @@ official source archives. Those pinned upstream releases provide source archives
 rather than Linux executables; building against the host libraries keeps the
 catalog versions independent of apt/dnf package candidates.
 The Go SDK is a direct setup tool so the editor and
-offline builds use the same reviewed runtime.
+offline builds use the same reviewed runtime. The offline package uses Node 24,
+the last LTS line that includes the Corepack command. The devcontainer pins
+its Node version independently in `mise.toml`.
 
 ### Python through uv
 
@@ -1416,7 +1425,10 @@ listed in `TOOL_RELEASES[python]`. The first record sets uv's global default in
 release-frozen download catalog and verifies its prebuilt standalone Python
 downloads; the Python archive URL and SHA-256 in `tools.env` continue to supply
 the immutable offline build. No Python compilation or asdf plugin is needed.
-Normal `./setup-tools` includes this step.
+The shared online and offline Python pin has to be available in the pinned
+uv release. It uses Python 3.14 while the pinned offline Mason `ansible-lint`
+needs a private `dataclasses` symbol removed in Python 3.15. Normal
+`./setup-tools` includes this step.
 
 Offline metadata records the standalone build date as `PYTHON_BUILD`, derived
 from the default Python archive URL. It has no separate pin in `tools.env`.
@@ -2453,11 +2465,11 @@ kubectl version --client
 helm version --short
 
 # Select an exact version for one command:
-KUBECTL_VERSION=1.34.12 kubectl get nodes
-HELM_VERSION=3.21.0 helm list
+KUBECTL_VERSION=1.34.13 kubectl get nodes
+HELM_VERSION=3.22.2 helm list
 
 # Select versions for this shell and commands started from it:
-export KUBECTL_VERSION=1.34.12 HELM_VERSION=3.21.0
+export KUBECTL_VERSION=1.34.13 HELM_VERSION=3.22.2
 kubectl get pods
 helm list
 
@@ -2466,11 +2478,10 @@ unset KUBECTL_VERSION HELM_VERSION
 ```
 
 Unset or empty variables select the default. A version may use one optional
-leading `v`: `HELM_VERSION=v3.21.0` and
-`HELM_VERSION=3.21.0` select the same executable. The Helm default remains
-`4.3.0`; `3.21.0` is also bundled. An invalid or unbundled
+leading `v`: `HELM_VERSION=v3.22.2` and
+`HELM_VERSION=3.22.2` select the same executable as the default. An invalid or unbundled
 version fails clearly, without falling back to another tool
-provider. Explicit binaries such as `current/bin/kubectl-1.34.12` also work
+provider. Explicit binaries such as `current/bin/kubectl-1.34.13` also work
 and are on the release PATH alongside the canonical client launchers.
 `release.env` records ordered `KUBECTL_VERSIONS` and `HELM_VERSIONS` lists.
 Installation checks every version and the default independently of the
@@ -2544,12 +2555,12 @@ fi
 ```
 
 Inspect and reuse an existing suitable `.venv-dotfiles`; never replace it
-silently. The private release interpreter is Python `3.12.12`; no public
+silently. The private release interpreter is Python `3.14.10`; no public
 `python3` is exposed on the release PATH. For PR parity, run `task split-generate` before
 `task validate` in the same subshell; its `PyYAML==6.0.2` download is allowed.
-Task `3.53.1` and kubeconform `0.8.0` keep their defaults. Their version
-differences from project pins need a real workflow run, not an automatic
-downgrade. No chart/schema mirror, Trivy database or live cluster is added.
+The offline package supplies Task `3.55.0` and kubeconform `0.8.0`.
+Run the project workflow to verify any differences from its pins.
+No chart/schema mirror, Trivy database or live cluster is added.
 
 ### User executable overrides
 

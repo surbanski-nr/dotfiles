@@ -2,6 +2,6 @@
   "name": "mise-npm-install",
   "private": true,
   "dependencies": {
-    "yaml-language-server": "1.19.2"
+    "yaml-language-server": "2.0.0"
   }
 }

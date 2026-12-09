@@ -40,12 +40,13 @@ local function command_detail(result)
   return detail ~= '' and detail or 'no output'
 end
 
-local function run_command(command, label)
-  local spawn_ok, process = pcall(vim.system, command, { text = true, timeout = command_timeout })
+local function run_command(command, label, timeout_ms)
+  timeout_ms = timeout_ms or command_timeout
+  local spawn_ok, process = pcall(vim.system, command, { text = true, timeout = timeout_ms })
   assert(spawn_ok, ('could not start %s: %s'):format(label, process))
   local wait_ok, result = pcall(process.wait, process)
   assert(wait_ok, ('could not wait for %s: %s'):format(label, result))
-  if result.code == 124 then error(('%s timed out after %d ms'):format(label, command_timeout), 0) end
+  if result.code == 124 then error(('%s timed out after %d ms'):format(label, timeout_ms), 0) end
   assert(
     result.code == 0,
     ('%s exited with status %s%s: %s'):format(
@@ -178,7 +179,7 @@ local function check_tool_probes()
     local executable = mason_bin and vim.fs.joinpath(mason_bin, probe[1]) or probe[1]
     local command = vim.list_extend({ executable }, vim.list_slice(probe, 2))
     if probe[1] == 'dlv' or probe[1] == 'gopls' or probe[1] == 'golangci-lint' then command = require('custom.go').command(unpack(command)) end
-    run_command(command, ('%s executable probe %s'):format(provider, table.concat(probe, ' ')))
+    run_command(command, ('%s executable probe %s'):format(provider, table.concat(probe, ' ')), probe.timeout_ms)
   end
   return ('%d %s executable probes passed'):format(#probes, provider)
 end

@@ -141,7 +141,8 @@ M.tools = {
 M.tool_probes = {
   ['actionlint'] = { { 'actionlint', '-version' } },
   ['ansible-language-server'] = { { 'ansible-language-server', '--version' } },
-  ['ansible-lint'] = { { 'ansible-lint', '--offline', '--version' } },
+  -- Reporting dependency versions imports the Ansible stack.
+  ['ansible-lint'] = { { 'ansible-lint', '--offline', '--version', timeout_ms = 15000 } },
   ['bash-language-server'] = { { 'bash-language-server', '--version' } },
   ['debugpy'] = { { 'debugpy', '--version' }, { 'debugpy-adapter', '--help' } },
   ['delve'] = { { 'dlv', 'version' } },

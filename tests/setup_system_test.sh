@@ -218,7 +218,7 @@ if PATH="$fixture_bin" TEST_PACKAGE_LOG="$package_log" \
 fi
 grep -F 'package installation did not provide jq' "$test_root/jq-missing.log" >/dev/null || fail 'missing jq was not reported'
 mv "$fixture_bin/jq.saved" "$fixture_bin/jq"
-if grep $'^apt-get\tinstall' "$package_log" | grep -Eq $'\t(python3|tmux|build-essential)(\t|$)'; then
+if grep -Eq $'\t(python3|tmux|build-essential)(\t|$)' < <(grep $'^apt-get\tinstall' "$package_log"); then
   fail 'release setup included a connected-only package'
 fi
 [[ $(grep -c $'\tdocker-ce\t' "$package_log") -eq 1 ]] ||
@@ -245,7 +245,7 @@ for package in bsdutils procps; do
   grep $'^apt-get\tinstall' "$package_log" | grep -F $'\t'"$package"$'\t' >/dev/null ||
     fail "connected setup omitted the validation prerequisite $package"
 done
-if grep $'^apt-get\tinstall' "$package_log" | grep -Eq $'\t(htop|tmux)(\t|$)'; then
+if grep -Eq $'\t(htop|tmux)(\t|$)' < <(grep $'^apt-get\tinstall' "$package_log"); then
   fail 'connected setup retained htop or tmux as an OS package'
 fi
 if grep -F $'\tdocker-ce\t' "$package_log" >/dev/null; then
@@ -402,7 +402,7 @@ for _ in 1 2; do
 done
 [[ $(grep -c $'^dnf\tswap\t-y\tgnupg2-minimal\tgnupg2$' "$package_log") -eq 2 ]] ||
   fail 'Amazon connected setup did not preserve the GnuPG swap'
-if grep $'^dnf\tinstall' "$package_log" | grep -Eq $'\t(cargo|clang-devel)(\t|$)'; then
+if grep -Eq $'\t(cargo|clang-devel)(\t|$)' < <(grep $'^dnf\tinstall' "$package_log"); then
   fail 'Amazon connected setup inherited builder-only packages'
 fi
 grep $'^dnf\tinstall' "$package_log" | grep -F $'\t--allowerasing\t' >/dev/null ||
@@ -430,7 +430,7 @@ printf '%s\n' "${SETUP_SYSTEM_PACKAGES[@]}" | grep -Fx cargo >/dev/null ||
 printf '%s\n' "${SETUP_SYSTEM_PACKAGES[@]}" | grep -Fx clang-devel >/dev/null ||
   fail 'Amazon build omitted clang-devel'
 system_package_list amzn:2023 setup
-if printf '%s\n' "${SETUP_SYSTEM_PACKAGES[@]}" | grep -Eq '^(cargo|clang-devel)$'; then
+if grep -Eq '^(cargo|clang-devel)$' < <(printf '%s\n' "${SETUP_SYSTEM_PACKAGES[@]}"); then
   fail 'Amazon connected role contains a builder-only package'
 fi
 [[ $(printf '%s\n' "${SETUP_SYSTEM_PACKAGES[@]}" | sort -u | wc -l) -eq ${#SETUP_SYSTEM_PACKAGES[@]} ]] ||
@@ -679,7 +679,7 @@ set -e
 
 for role in runtime build; do
   system_package_list debian:13 "$role"
-  if printf '%s\n' "${SETUP_SYSTEM_PACKAGES[@]}" | grep -Eq '^(docker.*|containerd.*|systemd)$'; then
+  if grep -Eq '^(docker.*|containerd.*|systemd)$' < <(printf '%s\n' "${SETUP_SYSTEM_PACKAGES[@]}"); then
     fail "Docker host packages leaked into the $role profile"
   fi
 done

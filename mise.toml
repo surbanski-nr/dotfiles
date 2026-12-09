@@ -1,72 +1,72 @@
-min_version = "2026.11.5"
+min_version = "2026.12.6"
 
 [tools]
-actionlint = "1.7.12"
-azure-cli = "2.92.0"
-aws = "2.40.2"
-claude = "2.1.337"
-codex = "0.174.0"
-copilot = "1.0.121"
+"go:github.com/rhysd/actionlint/cmd/actionlint" = "1.7.12"
+azure-cli = "2.94.1"
+aws = "2.43.5"
+claude = "2.1.340"
+codex = "0.175.0"
+copilot = "1.0.123"
 "github:cloudnative-pg/cloudnative-pg" = { version = "1.30.2", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz", filter_bins = "kubectl-cnpg" }
-gh = "2.104.0"
-kyverno = "1.19.1"
-task = "3.53.1"
-trivy = "0.74.0"
+gh = "2.106.1"
+kyverno = "1.20.0"
+task = "3.55.0"
+trivy = "0.77.0"
 tmux = "3.8"
-k9s = "0.51.0"
-kubeconform = "0.8.0"
-shellcheck = "0.11.0"
+k9s = "0.60.0"
+"go:github.com/yannh/kubeconform/cmd/kubeconform" = { version = "0.8.0", install_env = { GOFLAGS = "-ldflags=-X=main.version=v0.8.0" } }
+shellcheck = "0.12.0"
 oh-my-posh = "33.4.2"
-kubectx = "0.11.0"
-kubens = "0.11.0"
-rg = "15.2.0"
-zoxide = "0.10.0"
-uv = "0.12.19"
-neovim = "0.12.6"
+"go:github.com/ahmetb/kubectx/cmd/kubectx" = { version = "0.11.0", install_env = { GOFLAGS = "-ldflags=-X=main.version=v0.11.0" } }
+"go:github.com/ahmetb/kubectx/cmd/kubens" = { version = "0.11.0", install_env = { GOFLAGS = "-ldflags=-X=main.version=v0.11.0" } }
+rg = "16.0.0"
+zoxide = "0.11.0"
+uv = "0.13.13"
+neovim = "0.12.7"
 kubectl = [
-  "1.36.0",
-  "1.34.12",
-  "1.27.11",
+  "1.37.4",
+  "1.34.13",
+  "1.31.14",
 ]
-helm = "3.21.0"
-fd = "10.5.0"
+helm = "3.22.2"
+fd = "10.5.2"
 kind = "0.33.0"
 minikube = "1.39.0"
-yq = "4.52.4"
-terraform = "1.16.4"
-fzf = "0.74.4"
-go = "1.27.2"
-node = "22.23.2"
-python = "3.12.12"
+yq = "4.54.3"
+terraform = "1.17.3"
+fzf = "0.75.0"
+go = "1.27.5"
+node = "26.15.0"
+python = "3.15.3"
 
 # Neovim tools.
-"npm:@ansible/ansible-language-server" = "1.2.3"
-"pypi:ansible-lint" = { version = "26.1.1", with = "ansible-core==2.21.4", expose = "ansible-core" }
-"npm:bash-language-server" = "5.6.0"
+"npm:@ansible/ansible-language-server" = "26.6.0"
+"pypi:ansible-lint" = { version = "26.11.1", with = "ansible-core==2.22.1", expose = "ansible-core" }
+"npm:bash-language-server" = "5.8.1"
 "npm:vscode-langservers-extracted" = "4.10.0"
 "pypi:debugpy" = "1.8.22"
 "go:github.com/go-delve/delve/cmd/dlv" = "1.27.2"
-"github:docker/docker-language-server" = { version = "0.20.1", asset_pattern = "docker-language-server-linux-amd64-v*", rename_exe = "docker-language-server" }
+"github:docker/docker-language-server" = { version = "0.20.2", asset_pattern = "docker-language-server-linux-amd64-v*", rename_exe = "docker-language-server" }
 "npm:eslint" = "10.16.0"
-"go:golang.org/x/tools/cmd/goimports" = "0.51.0"
-golangci-lint = "2.14.0"
-"go:golang.org/x/tools/gopls" = "0.23.0"
-hadolint = "2.15.1"
-helm-ls = "0.5.4"
-lua-language-server = "3.17.1"
+"go:golang.org/x/tools/cmd/goimports" = "0.53.0"
+golangci-lint = "2.16.0"
+"go:golang.org/x/tools/gopls" = "0.24.0"
+hadolint = "2.16.1"
+helm-ls = "0.5.5"
+lua-language-server = "3.19.2"
 "github:Feel-ix-343/markdown-oxide" = { version = "0.25.12", asset_pattern = "markdown-oxide-*-x86_64-unknown-linux-gnu.tar.gz" }
-"npm:prettier" = "3.9.6"
-"npm:pyright" = "1.1.408"
-ruff = "0.16.1"
-shfmt = "3.13.1"
-stylua = "2.3.1"
+"npm:prettier" = "3.10.2"
+"npm:pyright" = "1.1.414"
+ruff = "0.17.6"
+shfmt = "3.15.0"
+stylua = "2.6.0"
 taplo = "0.10.0"
-terraform-ls = "0.38.3"
-tflint = "0.64.0"
-tree-sitter = "0.26.11"
+terraform-ls = "0.39.1"
+tflint = "0.66.0"
+tree-sitter = "0.27.2"
 "npm:typescript" = "7.0.2"
-"npm:yaml-language-server" = "1.19.2"
-yamlfmt = "0.21.0"
+"npm:yaml-language-server" = "2.0.0"
+"go:github.com/google/yamlfmt/cmd/yamlfmt" = "0.21.0"
 "pypi:yamllint" = "1.38.0"
 
 [settings.npm]

@@ -2,6 +2,6 @@
   "name": "mise-npm-install",
   "private": true,
   "dependencies": {
-    "pyright": "1.1.408"
+    "bash-language-server": "5.8.1"
   }
 }
