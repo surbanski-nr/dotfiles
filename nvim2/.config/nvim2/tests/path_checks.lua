@@ -47,8 +47,14 @@ for _, path in ipairs(vim.split(vim.env.PATH, ':', { plain = true })) do
 end
 assert(count == tonumber(vim.env.TEST_USER_BIN_COUNT), 'user bin entry was duplicated or retained')
 vim.cmd 'enew'
+local terminal_status
+vim.api.nvim_create_autocmd('TermClose', {
+  once = true,
+  callback = function() terminal_status = vim.v.event.status end,
+})
 vim.cmd 'terminal path-probe --version'
-assert(vim.fn.jobwait({ vim.b.terminal_job_id }, 10000)[1] == 0, 'terminal command failed')
+assert(vim.wait(10000, function() return terminal_status ~= nil end), 'terminal command did not exit')
+assert(terminal_status == 0, 'terminal command exited with status ' .. terminal_status)
 local terminal = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
 assert(terminal:find(selected, 1, true), 'terminal selected a different provider')
 local shell = output { 'bash', '--noprofile', '--norc', '-ic', 'source "$TEST_BASHRC"; path-probe' }

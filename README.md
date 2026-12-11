@@ -82,6 +82,23 @@ plugins and Treesitter parsers into the image.
 
 Both flows expose tools through `~/dotfiles-releases/current/bin`.
 
+If you need Docker for the devcontainer or release builds, install it from the
+checkout on a new host:
+
+```bash
+./setup-docker
+newgrp docker
+```
+
+`newgrp docker` opens a shell with the new group membership. You can also log
+out and back in.
+
+To host development VMs with `/dev/kvm` available:
+
+```bash
+./setup-lxd
+```
+
 #### Selected configuration with bstow
 
 Use `bstow` when you only want the configuration and manage your own tool
@@ -100,15 +117,6 @@ Another option is to run the development environment from inside a docker contai
 Compose in this repository runs it, with its own HOME
 and the host's `~/work` mounted at the same absolute path, shared host bin overrides and SSH agent,
 and access to the host Docker socket (remove the mount if you don't want to run containers from that devcontainer).
-
-Set up a new Docker host from the checkout:
-
-```bash
-./setup-docker
-newgrp docker
-```
-
-`newgrp` opens a shell with the new group membership. You can also log out and back in.
 
 Run these commands beside `compose.yaml` on the host to unlock a key and start the container with
 your host UID/GID and access to both sockets:
