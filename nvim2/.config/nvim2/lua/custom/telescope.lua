@@ -86,6 +86,46 @@ end
 
 function M.nearest_git_root() return require('custom.project').buffer_git_root(0) or vim.fn.getcwd() end
 
+local function open_commit_patch(revision, cwd)
+  local source_window = vim.api.nvim_get_current_win()
+  vim.system(
+    { 'git', 'show', '--format=fuller', '--patch', '--diff-merges=first-parent', '--no-color', '--no-ext-diff', '--no-textconv', revision, '--' },
+    { cwd = cwd, text = true },
+    vim.schedule_wrap(function(result)
+      if result.code ~= 0 then
+        vim.notify(('Could not show commit %s: %s'):format(revision, vim.trim(result.stderr)), vim.log.levels.ERROR)
+        return
+      end
+      if vim.api.nvim_get_current_win() ~= source_window then return end
+
+      local buffer = vim.api.nvim_create_buf(false, true)
+      vim.api.nvim_buf_set_lines(buffer, 0, -1, false, vim.split(result.stdout:gsub('\n$', ''), '\n', { plain = true }))
+      vim.bo[buffer].bufhidden = 'wipe'
+      vim.bo[buffer].modifiable = false
+      vim.bo[buffer].readonly = true
+      vim.bo[buffer].filetype = 'git'
+      vim.cmd.tabnew()
+      vim.api.nvim_win_set_buf(0, buffer)
+    end)
+  )
+end
+
+local function commit_review_mappings(prompt_buffer, map)
+  local actions = require 'telescope.actions'
+  local state = require 'telescope.actions.state'
+  for _, key in ipairs { '<C-r>m', '<C-r>s', '<C-r>h' } do
+    map({ 'i', 'n' }, key, { '<Nop>', type = 'command' })
+  end
+  actions.select_default:replace(function()
+    local entry = state.get_selected_entry()
+    if not entry then return end
+    local cwd = state.get_current_picker(prompt_buffer).cwd
+    actions.close(prompt_buffer)
+    open_commit_patch(entry.value, cwd)
+  end)
+  return true
+end
+
 function M.document_symbols()
   local buffer = vim.api.nvim_get_current_buf()
   local supported = vim
@@ -110,6 +150,7 @@ function M.setup()
     pickers = {
       find_files = M.file_options(),
       live_grep = M.grep_options(),
+      git_commits = { attach_mappings = commit_review_mappings },
     },
     extensions = {
       ['ui-select'] = { require('telescope.themes').get_dropdown() },
@@ -132,6 +173,7 @@ function M.setup()
   vim.keymap.set('n', '<leader>sg', M.live_grep, { desc = '[S]earch by [G]rep' })
   vim.keymap.set('n', '<leader>sq', builtin.quickfix, { desc = '[S]earch [Q]uickfix list' })
   vim.keymap.set('n', '<leader>sl', builtin.loclist, { desc = '[S]earch [L]ocation list' })
+  vim.keymap.set('n', '<leader>sc', function() builtin.git_commits { cwd = M.nearest_git_root() } end, { desc = '[S]earch Git [c]ommits (full patch)' })
   vim.keymap.set('n', '<leader>sj', builtin.jumplist, { desc = '[S]earch [J]ump list' })
   vim.keymap.set('n', '<leader>sM', builtin.marks, { desc = '[S]earch native [M]arks' })
   vim.keymap.set('n', '<leader>so', M.document_symbols, { desc = '[S]earch document [O]utline' })

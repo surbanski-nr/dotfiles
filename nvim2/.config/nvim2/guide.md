@@ -27,7 +27,7 @@ incomplete:
 | Inspect an insert-mode mapping      | `:verbose imap <keys>`               |
 | Inspect selection/operator mappings | `:verbose xmap an`, `:verbose omap an` |
 | Read help for a key                 | `:help <keys>`                       |
-| List commands                       | `<leader>sc`                         |
+| List commands                       | `<leader>sC`                         |
 
 Which-key also helps discover marks after `'` or a backtick, registers after
 `"`, spelling after `z=`, and configured native prefixes such as `g`, `[` and
@@ -602,7 +602,8 @@ clipboard. Inside tmux, use `Ctrl+a` then `[`, select with `v`, and copy with
 | Browse jump list with preview                | `<leader>sj`, select, then `<Enter>`  |
 | Search help                                  | `<leader>sh`                          |
 | Search mappings                              | `<leader>sk`                          |
-| Search commands                              | `<leader>sc`                          |
+| Search Git commits and open the full patch    | `<leader>sc`                          |
+| Search commands                              | `<leader>sC`                          |
 | Browse and promote yank history              | `<leader>sy`, select, then `p` or `P` |
 | List Telescope pickers                       | `<leader>ss`                          |
 | Resume last picker                           | `<leader>sr`                          |
@@ -610,6 +611,11 @@ clipboard. Inside tmux, use `Ctrl+a` then `[`, select with `v`, and copy with
 
 The search prompt is at the top, followed by results from top to bottom.
 The first result is selected.
+
+`<leader>sn` searches the active Neovim configuration directory
+(`:echo stdpath('config')`), following symlinks. It works from buffers in any
+project. In the devcontainer that directory contains the image's stowed Nvim2
+configuration.
 
 Common keys inside a Telescope picker:
 
@@ -1468,13 +1474,20 @@ selected paths, use `:Gitsigns diff -- path/to/file` or
 
 Press `<CR>` on a panel entry to open it, `g?` for its mappings, and `q` in the
 panel to close the review. `]f`/`[f` move between reviewed files without
-returning focus to the panel. The file list and status columns reflect saved
+returning focus to the panel. In the standard split layout, `Ctrl+w t` jumps
+to the file panel on the left and `Ctrl+w b` to the working-tree file on the
+right. The file list and status columns reflect saved
 files; unsaved edits appear in an already opened file pane but do not add a
 file to the list. Use the current-buffer commands above for unsaved-only
 changes, or save first when reviewing the whole working directory.
 
 `:Gitsigns show_commit HEAD` reviews the last commit's changes, not pending
 working-tree changes. `:Gitsigns blame` opens a whole-file blame view.
+
+Press `<leader>sc` to search commits in the nearest Git repository. Enter
+opens the commit message and the full patch in a read-only tab, as it does
+in `:Telescope git_commits`. Use `:Gitsigns show_commit <sha>` to view a
+commit in the file panel with side-by-side diffs.
 
 For a plain colored patch in the shell:
 

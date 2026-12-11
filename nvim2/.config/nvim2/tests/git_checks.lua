@@ -30,10 +30,15 @@ local function run()
   local index = { 'start', 'stage-new', 'work-old', 'removed', 'end' }
   local disk = { 'start', 'stage-new', 'work-saved', 'end' }
   local unsaved = { 'start', 'stage-new', 'work-unsaved', 'buffer-only', 'end' }
+  assert(vim.fn.writefile({ 'another file in the commit' }, root .. '/another.txt') == 0)
   assert(vim.fn.writefile(head, file) == 0)
   git('init', '--quiet')
-  git('add', 'review.txt')
+  git('add', 'review.txt', 'another.txt')
   git('-c', 'user.name=Nvim2 test', '-c', 'user.email=nvim2-test@example.invalid', 'commit', '--quiet', '-m', 'fixture')
+  local fixture = vim.trim(git('rev-parse', 'HEAD'))
+  git('-c', 'user.name=Nvim2 test', '-c', 'user.email=nvim2-test@example.invalid', 'commit', '--quiet', '--allow-empty', '-m', 'latest')
+  local original_head = git('rev-parse', 'HEAD')
+  local original_branch = git('symbolic-ref', 'HEAD')
   assert(vim.fn.writefile(index, file) == 0)
   git('add', 'review.txt')
   assert(vim.fn.writefile(disk, file) == 0)
@@ -114,6 +119,29 @@ local function run()
     same_lines(buffer, unsaved, 'closing inline diff changed the buffer text')
   end
 
+  local state = require 'telescope.actions.state'
+  for _, keys in ipairs { '<leader>sc', ':Telescope git_commits<CR>' } do
+    feed(keys)
+    wait_for(keys .. ' did not open the commit picker', function() return vim.bo.filetype == 'TelescopePrompt' end)
+    local picker = state.get_current_picker(api.nvim_get_current_buf())
+    picker:reset_prompt 'fixture'
+    wait_for('fixture commit was not selected', function()
+      local entry = state.get_selected_entry()
+      return entry and vim.startswith(fixture, entry.value)
+    end)
+    feed '<C-r>h'
+    feed '<CR>'
+
+    wait_for(keys .. ' did not open a read-only patch', function() return vim.bo.filetype == 'git' and not vim.bo.modifiable end)
+    local patch = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+    assert(patch:find('commit ' .. fixture, 1, true), 'opened the wrong commit')
+    assert(patch:find('+++ b/review.txt', 1, true) and patch:find('+++ b/another.txt', 1, true), 'commit patch omitted a file')
+
+    vim.cmd.tabclose()
+    assert(git('rev-parse', 'HEAD') == original_head and git('symbolic-ref', 'HEAD') == original_branch, 'commit review changed HEAD')
+  end
+
+  same_lines(buffer, unsaved, 'commit review changed unsaved buffer text')
   assert(vim.deep_equal(vim.fn.readfile(file), disk), 'review changed the saved working tree')
   assert(vim.deep_equal(vim.split(git('show', ':review.txt'), '\n', { trimempty = true }), index), 'review changed staging')
 end
