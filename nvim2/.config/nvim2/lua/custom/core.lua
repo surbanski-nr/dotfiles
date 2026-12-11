@@ -72,6 +72,12 @@ vim.keymap.set('n', 'D', '"_D', { desc = 'Delete to end of line without replacin
 vim.keymap.set('x', 'c', '"_c')
 vim.keymap.set('x', '<', '<gv', { desc = 'Indent left and keep selection' })
 vim.keymap.set('x', '>', '>gv', { desc = 'Indent right and keep selection' })
+vim.keymap.set(
+  'n',
+  '<leader>c',
+  function() vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace 'nvim.multicursor', 0, -1) end,
+  { desc = 'Clear multiple cursors' }
+)
 
 vim.keymap.set('n', '<leader>yp', function()
   local path = vim.api.nvim_buf_get_name(0)
@@ -116,7 +122,7 @@ vim.api.nvim_create_autocmd('TextYankPost', {
   callback = function()
     -- Mini Move marks internal copies so they do not enter a user's yank history.
     if vim.b.minibracketed_disable == true then return end
-    vim.hl.on_yank { higroup = 'IncSearch', timeout = 300 }
+    vim.hl.hl_op { timeout = 300 }
     if vim.v.event.operator == 'y' then
       for index = 9, 1, -1 do
         vim.fn.setreg(tostring(index), vim.fn.getreginfo(tostring(index - 1)))

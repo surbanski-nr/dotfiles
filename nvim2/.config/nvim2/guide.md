@@ -58,11 +58,16 @@ Notation used below:
 | Repeat the last command-line command | `@:`                 |
 | Repeat the last normal-mode change   | `.`                  |
 | Open path or URL under cursor        | `gx`                 |
-| Open built-in directory browser      | `:Explore`           |
-| Open directory browser on the left   | `:Lexplore`          |
+| Open a read-only directory listing   | `:edit .`            |
+| Open the netrw directory browser     | `:Explore`           |
+| Open netrw on the left                | `:Lexplore`          |
 
-`netrw` supplies `:Explore`. Neo-tree is the enabled sidebar browser; press
-`\` to reveal the current file or focus the tree.
+In the `:edit .` listing, press Enter on a file or directory, `-` to go up
+or `R` to refresh. Press `\` for the Neo-tree sidebar.
+
+Use `:browse oldfiles` to search recently opened files in a picker. If a
+formatter or another editor changes an open file on disk, Neovim reloads it
+automatically while the buffer has no unsaved edits.
 
 ### Movement and search
 
@@ -367,9 +372,27 @@ the current one when the cursor is inside it. This is textual replacement;
 `grn` is a capable LSP server's semantic rename. The profile's black-hole
 `c` mapping keeps your earlier yank available.
 
+Visual edits also repeat their selection with `.`. For example, `viwd` deletes
+the selected word. Move to another word and press `.` to delete it regardless
+of its length.
+
 Use a macro for several operations per target: record with `qa`, stop with
 `q`, replay with `@a`, repeat with `@@`, or replay three times with `3@a`.
 Check the first replay before applying a count.
+
+#### Edit with multiple cursors
+
+Use Normal-mode `Q` to toggle a cursor at the current position. Move to each
+target and press `Q` again. To cover successive lines, select them with `V`
+and press `Q` once. For example, `VjjQA;<Esc>` appends a semicolon to three
+lines. For search matches, search with `/`, then use `zqgn` to place cursors.
+
+Edits replay at every cursor as you type, and `u` undoes the combined change.
+Use `q=` to toggle whether relative motions also move the extra cursors.
+`<leader>c` clears the cursors and `gQ` restores them. Use `@@` to repeat a
+macro. See `:help multicursor`.
+
+#### Move and arrange lines
 
 For repeated line or selection movement, use `Alt+j`/`Alt+k` in Normal or
 Visual mode. Mini Move is enabled from the existing `mini.nvim` bundle, with
@@ -407,8 +430,9 @@ For Wildfire-like syntax-aware expansion:
 4. Move to the email or other local application and paste with its normal
    shortcut, usually `Ctrl+V`.
 
-These are remapped aliases to native Neovim `van`, `an` and `in`, not a
-separate selector engine. An installed parser needs no LSP. Without a parser,
+These keys invoke native Neovim `van`, `an` and `in`. In Visual mode, `]N`
+and `[N` grow the selection to the next or previous sibling syntax node.
+An installed parser needs no LSP. Without a parser,
 fallback requires an attached server supporting `textDocument/selectionRange`;
 without either provider there is no useful syntax expansion.
 
@@ -462,10 +486,11 @@ These are Neovim mappings, not separate plugins.
 | Move to next or previous fold    | `zj`, `zk`                              |
 
 Spell checking is enabled automatically for Markdown, text, and Git commit
-buffers. Supported filetypes use Neovim's native Treesitter fold expression;
-folds start open and the normal `z` mappings above control them. Files without
-an installed parser retain marker folds (`{{{` and `}}}`). Missing parsers are
-installed only by `:Nvim2ToolsInstallSync`, never while opening a file.
+buffers. Press `z=` on a misspelled word, type to filter the suggestions, and
+press Enter to accept one. Supported filetypes use Neovim's native Treesitter
+fold expression. Folds start open and the normal `z` mappings above control
+them. Files without an installed parser retain marker folds (`{{{` and `}}}`).
+`:Nvim2ToolsInstallSync` installs missing parsers.
 
 ## Buffers, windows and terminal mode
 
@@ -519,7 +544,7 @@ For a buffer against its Git version, use [Gitsigns](#git-and-gitsigns).
 
 ### Restart and Matrix
 
-Neovim 0.12.5 `:restart` and `ZR` save and restore the current session when
+`:restart` and `ZR` save and restore the current session when
 the attached UI supports restart. `:restart!` starts without restoring it.
 The default stop command is `:qall`, so modified file contents are not saved
 by session persistence and can stop a normal restart. `:set sessionoptions?`
@@ -1500,6 +1525,7 @@ provided by Neovim; no Git plugin or external `diff` is required.
 | Leave diff mode in all windows of the current tab | `:diffoff!` |
 | Copy the other file's current change into this buffer | `:diffget` or `do` |
 | Copy this buffer's current change into the other buffer | `:diffput` or `dp` |
+| Repeat the last `do` or `dp` on another difference | `.` |
 
 `diffget` and `diffput` modify buffers; they are not navigation commands.
 Changes reach disk only when you save, and normal format-on-save behavior

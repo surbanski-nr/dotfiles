@@ -264,7 +264,7 @@ do
     assert(vim.wait(1000, function() return client.initialized and vim.lsp.buf_is_attached(buffer, client_id) end), 'selection provider did not attach')
     assert(not vim.treesitter.get_parser(buffer, nil, { error = false }), 'LSP fixture unexpectedly has a parser')
     before_tick, before_undo = vim.b.changedtick, vim.fn.undotree().seq_cur
-    feed '<C-Space>'
+    feed 'V<Esc><C-Space>'
     selection { 'Ωmega' }
     feed '<C-Space>'
     selection { 'Ωmega', '  next value' }
@@ -274,6 +274,10 @@ do
     assert(vim.b.changedtick == before_tick and vim.fn.undotree().seq_cur == before_undo, 'LSP selection changed undo history')
     assert(vim.fn.getreg '"' == 'saved yank', 'LSP selection changed a register')
     yank('y', 'Ωmega')
+    vim.api.nvim_win_set_cursor(0, { 1, 7 })
+    feed 'V<Esc>2<C-Space>'
+    selection { 'Ωmega', '  next value' }
+    feed '<Esc>'
     vim.fn.setreg('"', 'saved yank', 'v')
     yank('yan', 'Ωmega')
     client:stop(true)

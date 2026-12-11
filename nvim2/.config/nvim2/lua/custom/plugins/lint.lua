@@ -88,7 +88,7 @@ local function lint_eslint(bufnr)
   local cwd = eslint_config_dir(directory)
   if not cwd then return end
 
-  local project_bin = vim.fs.find('node_modules/.bin/' .. eslint, { path = directory, upward = true, type = 'file' })[1]
+  local project_bin = vim.fs.find('node_modules/.bin/' .. eslint, { path = directory, upward = true, type = 'file', follow = true })[1]
   lint.try_lint(eslint, {
     cwd = cwd,
     wrap_linter = function(linter)

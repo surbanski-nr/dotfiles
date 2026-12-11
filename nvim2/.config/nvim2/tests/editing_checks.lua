@@ -59,6 +59,12 @@ local function run()
   expect_lines { 'first', 'second', '  last' }
   assert(vim.fn.mode() == 'n', 'normal indentation entered Visual mode')
 
+  buffer { 'first', 'second', 'last' }
+  feed 'VjQA;<Esc>'
+  expect_lines { 'first;', 'second;', 'last' }
+  feed '<leader>cggI!<Esc>'
+  expect_lines { '!first;', 'second;', 'last' }
+
   local original = { 'first', 'moving', 'third', 'fourth', 'last' }
   buffer(original)
   feed 'yyj'
@@ -96,7 +102,7 @@ local function run()
 
   vim.cmd 'only'
   vim.cmd 'vsplit'
-  api.nvim_win_set_width(0, 24)
+  api.nvim_win_resize(0, 24, -1)
   vim.wo.number = false
   vim.wo.relativenumber = false
   vim.wo.signcolumn = 'no'

@@ -219,7 +219,7 @@ local function run()
     if fixture.codelens and profile.server 'terraformls' then
       local client = client_named(buffer, 'terraformls')
       assert(client:supports_method('textDocument/codeLens', buffer), 'Terraform LSP no longer advertises codelens support')
-      assert(vim.lsp.codelens.is_enabled { bufnr = buffer }, 'nvim-lspconfig did not enable Terraform codelens on Neovim 0.12.5')
+      assert(vim.lsp.codelens.is_enabled { bufnr = buffer }, 'nvim-lspconfig did not enable Terraform codelens')
     end
 
     vim.bo[buffer].modified = false

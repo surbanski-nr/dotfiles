@@ -67,7 +67,7 @@ local function run()
     local definition = gopls():request_sync('textDocument/definition', vim.lsp.util.make_position_params(0, gopls().offset_encoding), 10000, buffer)
     assert(definition and definition.result and #definition.result > 0, 'gopls returned no definition for answer')
     local target = definition.result[1].uri or definition.result[1].targetUri
-    assert(vim.uri_to_fname(target) == vim.fs.joinpath(root, 'answer.go'), 'gopls resolved the wrong definition')
+    assert(vim.uri.to_fname(target) == vim.fs.joinpath(root, 'answer.go'), 'gopls resolved the wrong definition')
     local hover = gopls():request_sync('textDocument/hover', vim.lsp.util.make_position_params(0, gopls().offset_encoding), 10000, buffer)
     assert(hover and hover.result and hover.result.contents, 'gopls returned no hover for answer')
     vim.api.nvim_win_set_cursor(0, { 6, 5 })

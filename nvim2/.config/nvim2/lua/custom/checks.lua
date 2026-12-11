@@ -206,7 +206,7 @@ function M.run(opts)
   opts = opts or {}
   local results = {}
   add_check(results, 'Neovim version', function()
-    assert(vim.version.ge(vim.version(), { 0, 12, 5 }), ('requires Neovim 0.12.5 or newer; found %s'):format(vim.version()))
+    assert(vim.version.ge(vim.version(), { 0, 13, 0 }), ('requires Neovim 0.13.0 or newer; found %s'):format(vim.version()))
     return tostring(vim.version())
   end)
   add_check(results, 'Plugin lock', check_plugin_lock)

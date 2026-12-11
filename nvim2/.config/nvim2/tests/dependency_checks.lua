@@ -95,7 +95,9 @@ local health_text
 if scenario == 'wrong-head' then
   require 'custom.core'
   vim.cmd.Nvim2Check()
-  health_text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+  local health_buffer = vim.api.nvim_get_current_buf()
+  assert(vim.wait(10000, function() return not vim.bo[health_buffer].modifiable end), 'health report did not finish')
+  health_text = table.concat(vim.api.nvim_buf_get_lines(health_buffer, 0, -1, false), '\n')
 end
 assert(vim.fn.writefile({ vim.json.encode {
   results = results,

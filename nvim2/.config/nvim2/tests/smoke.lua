@@ -642,13 +642,12 @@ local function run()
     if eslint == 'eslint' then
       local local_bin = vim.fs.joinpath(eslint_root, 'node_modules', '.bin')
       local local_eslint = vim.fs.joinpath(local_bin, 'eslint')
+      local wrapper = vim.fs.joinpath(eslint_root, 'eslint-wrapper')
       local invoked = vim.fs.joinpath(eslint_root, 'local-eslint-invoked')
       vim.fn.mkdir(local_bin, 'p')
-      vim.fn.writefile(
-        { '#!/bin/sh', 'touch ' .. vim.fn.shellescape(invoked), 'exec ' .. vim.fn.shellescape(vim.fn.exepath 'eslint') .. ' "$@"' },
-        local_eslint
-      )
-      assert(vim.fn.setfperm(local_eslint, 'rwxr-xr-x') == 1)
+      vim.fn.writefile({ '#!/bin/sh', 'touch ' .. vim.fn.shellescape(invoked), 'exec ' .. vim.fn.shellescape(vim.fn.exepath 'eslint') .. ' "$@"' }, wrapper)
+      assert(vim.fn.setfperm(wrapper, 'rwxr-xr-x') == 1)
+      assert(vim.uv.fs_symlink(wrapper, local_eslint))
       vim.diagnostic.reset(eslint_namespace, 0)
       vim.api.nvim_exec_autocmds('BufWritePost', { buffer = 0 })
       assert(vim.wait(30000, unused_variable) and vim.uv.fs_stat(invoked), 'Neovim did not use the project-local ESLint')

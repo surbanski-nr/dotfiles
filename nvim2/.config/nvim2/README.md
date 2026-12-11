@@ -2,8 +2,8 @@
 
 `nvim2` is the minimal development Neovim profile in this dotfiles
 repository. It is based on
-[kickstart.nvim](https://github.com/nvim-lua/kickstart.nvim), uses Neovim
-0.12's built-in `vim.pack`, and tracks plugin revisions in
+[kickstart.nvim](https://github.com/nvim-lua/kickstart.nvim), uses Neovim's
+built-in `vim.pack`, and tracks plugin revisions in
 `nvim-pack-lock.json`.
 
 ## Start the profile
@@ -87,7 +87,7 @@ Then validate the complete profile from the shell:
 bash ~/.config/nvim2/tests/check_runner.sh
 ```
 
-Use Neovim 0.12.5 or newer.
+Use Neovim 0.13.0 or newer.
 
 ## Clean rebuild on a connected machine
 
@@ -186,20 +186,21 @@ unit.
 | Action                                                | Command                                               |
 | ----------------------------------------------------- | ----------------------------------------------------- |
 | Inspect installed plugin state without network access | `:lua vim.print(vim.pack.get(nil, { info = false }))` |
-| Fetch and review plugin updates                       | `:lua vim.pack.update()`                              |
-| Fetch and review one plugin                           | `:lua vim.pack.update({ 'PLUGIN' })`                  |
+| Fetch and review plugin updates                       | `:packupdate`                                        |
+| Fetch and review one plugin                           | `:packupdate PLUGIN`                                 |
 | Apply proposed plugin updates                         | `:write` in the update window                         |
 | Cancel proposed plugin updates                        | `:quit` in the update window                          |
 | Check locked plugins, tools, parsers and hardening    | `:Nvim2Check`                                         |
 | Run smoke tests and startup benchmark                 | `bash ~/.config/nvim2/tests/check_runner.sh`                 |
 | Check profile health                                  | `:checkhealth kickstart`                              |
 | Check LSP health                                      | `:checkhealth vim.lsp`                                |
+| Open the current LSP log                              | `:log lsp`                                            |
 | Check Treesitter health                               | `:checkhealth nvim-treesitter`                        |
 
 ### Validate the profile
 
 `:Nvim2Check` opens a normal Neovim health report for the custom profile. It
-checks Neovim 0.12.5 or newer, every active plugin's declaration, real Git
+checks Neovim 0.13.0 or newer, every active plugin's declaration, real Git
 checkout HEAD and tracked cleanliness against `nvim-pack-lock.json`, the
 all-`PackChanged`-autocmd policy, and exact Mason and Treesitter inventories.
 It also validates Mason receipts and launchers and runs representative
@@ -277,10 +278,8 @@ Perform updates on a connected trusted machine:
 
 1. Make sure the dotfiles repository has no unrelated changes, then start
    Nvim2 from the shell with `NVIM_APPNAME=nvim2 nvim`.
-2. After Nvim2 opens, run `:lua vim.pack.update()`. This command itself fetches
-   updates and opens the built-in confirmation buffer. There is no separate
-   `:PackUpdate` command. To update only one plugin, use
-   `:lua vim.pack.update({ 'gitsigns.nvim' })` with its lockfile name.
+2. Run `:packupdate` to fetch and review updates. To update only one plugin,
+   use `:packupdate gitsigns.nvim` with its lockfile name.
 3. Review every old and proposed commit in the update window. `[[` and `]]`
    move between plugins; `K` shows details; `gra` offers actions such as
    skipping the plugin under the cursor.
